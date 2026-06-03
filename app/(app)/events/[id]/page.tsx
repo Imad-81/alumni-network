@@ -1,13 +1,15 @@
 "use client";
 
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Id } from "@/convex/_generated/dataModel";
 import { formatDate, getInitials } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { Calendar, MapPin, Globe, Users, Clock, ArrowLeft, Share2 } from "lucide-react";
+import { Calendar, MapPin, Globe, Users, Clock, ArrowLeft, Share2, ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 
 export default function EventDetailPage() {
   const params = useParams();
@@ -16,6 +18,7 @@ export default function EventDetailPage() {
     eventId: eventId as Id<"events">,
   });
   const rsvp = useMutation(api.events.rsvpToEvent);
+  const [error, setError] = useState("");
 
   if (event === undefined) {
     return (
@@ -37,7 +40,16 @@ export default function EventDetailPage() {
   }
 
   const handleRsvp = async (status: "going" | "maybe" | "not_going") => {
-    await rsvp({ eventId: eventId as Id<"events">, status });
+    setError("");
+    try {
+      await rsvp({ eventId: eventId as Id<"events">, status });
+    } catch (rsvpError) {
+      setError(
+        rsvpError instanceof Error
+          ? rsvpError.message
+          : "Could not update RSVP"
+      );
+    }
   };
 
   const copyLink = () => {
@@ -69,6 +81,18 @@ export default function EventDetailPage() {
                 : "linear-gradient(135deg, #0EA5E9, #0284C7)",
           }}
         >
+          {event.coverImageUrl && (
+            <Image
+              src={event.coverImageUrl}
+              alt={event.title}
+              width={960}
+              height={384}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          )}
+          {event.coverImageUrl && (
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-black/10" />
+          )}
           <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(255,255,255,0.15),transparent)]" />
           <div className="absolute bottom-6 left-8">
             <span className="bg-white/20 backdrop-blur-sm text-white text-xs font-semibold px-3 py-1 rounded-full capitalize">
@@ -146,6 +170,7 @@ export default function EventDetailPage() {
             </button>
           ))}
         </div>
+        {error && <p className="text-sm text-destructive mb-3">{error}</p>}
 
         <div className="flex items-center gap-4 text-sm text-text-muted">
           <span className="flex items-center gap-1">
@@ -159,12 +184,14 @@ export default function EventDetailPage() {
         {event.goingProfiles && event.goingProfiles.length > 0 && (
           <div className="flex items-center mt-3">
             <div className="flex -space-x-2">
-              {event.goingProfiles.map((p, i) =>
+              {(event.goingProfiles as Array<{ displayName: string; photoUrl?: string | null }>).map((p, i) =>
                 p.photoUrl ? (
-                  <img
+                  <Image
                     key={i}
                     src={p.photoUrl}
                     alt={p.displayName}
+                    width={32}
+                    height={32}
                     className="w-8 h-8 rounded-full border-2 border-white object-cover"
                   />
                 ) : (
@@ -186,6 +213,20 @@ export default function EventDetailPage() {
         )}
       </div>
 
+      {event.virtualLink && (
+        <div className="bg-blue-50 border border-blue-100 rounded-2xl p-5">
+          <p className="text-sm font-semibold text-blue-700">Virtual link</p>
+          <a
+            href={event.virtualLink}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 inline-flex items-center gap-2 text-sm font-medium text-blue-700 hover:underline"
+          >
+            Join event <ExternalLink className="w-4 h-4" />
+          </a>
+        </div>
+      )}
+
       {/* Share */}
       <div className="flex gap-3">
         <button
@@ -195,6 +236,16 @@ export default function EventDetailPage() {
           <Share2 className="w-4 h-4" />
           Copy Link
         </button>
+        <a
+          href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
+            typeof window !== "undefined" ? window.location.href : ""
+          )}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-2 bg-white text-text-muted border border-border font-medium px-4 h-10 rounded-xl hover:border-primary/30 transition-all text-sm"
+        >
+          LinkedIn
+        </a>
       </div>
     </motion.div>
   );

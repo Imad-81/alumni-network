@@ -1,6 +1,6 @@
 import { httpRouter } from "convex/server";
 import { httpAction } from "./_generated/server";
-import { api } from "./_generated/api";
+import { internal } from "./_generated/api";
 import { Webhook } from "svix";
 
 const http = httpRouter();
@@ -31,7 +31,10 @@ http.route({
       type: string;
       data: {
         id: string;
-        email_addresses: Array<{ email_address: string }>;
+        email_addresses: Array<{
+          email_address: string;
+          verification?: { status?: string };
+        }>;
         public_metadata: Record<string, unknown>;
       };
     };
@@ -48,8 +51,9 @@ http.route({
       return new Response("Invalid signature", { status: 400 });
     }
 
-    // Handle user.created event
-    if (event.type === "user.created") {
+    // Public sign-up defaults to alumni. CTD/admin roles are assigned later
+    // by trusted Clerk metadata or admin tools, not by the signup page.
+    if (event.type === "user.created" || event.type === "user.updated") {
       const { id, email_addresses, public_metadata } = event.data;
       const email = email_addresses[0]?.email_address;
 
@@ -59,12 +63,18 @@ http.route({
 
       const role =
         (public_metadata.role as "alumni" | "ctd_staff" | "admin") || "alumni";
+      const verificationStatus = email_addresses.some(
+        (emailAddress) =>
+          emailAddress.verification?.status === "verified"
+      )
+        ? "email_verified"
+        : "unverified";
 
-      await ctx.runMutation(api.users.createUser, {
+      await ctx.runMutation(internal.users.syncUserFromClerk, {
         clerkId: id,
         email,
         role,
-        verificationStatus: "unverified",
+        verificationStatus,
         onboardingComplete: false,
       });
     }

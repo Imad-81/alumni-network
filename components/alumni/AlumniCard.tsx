@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { MapPin } from "lucide-react";
 import { Badge, getVerificationBadgeVariant } from "@/components/shared/Badge";
@@ -19,6 +20,7 @@ interface AlumniCardProps {
   country?: string | null;
   skills: string[];
   verificationStatus?: string;
+  hasOpenReferral?: boolean;
   index?: number;
 }
 
@@ -35,6 +37,7 @@ export function AlumniCard({
   country,
   skills,
   verificationStatus,
+  hasOpenReferral = false,
   index = 0,
 }: AlumniCardProps) {
   const badgeVariant = verificationStatus
@@ -56,9 +59,11 @@ export function AlumniCard({
         <div className="flex items-start gap-4">
           {/* Photo */}
           {photoUrl ? (
-            <img
+            <Image
               src={photoUrl}
               alt={displayName}
+              width={56}
+              height={56}
               className="w-14 h-14 rounded-full object-cover border border-border flex-shrink-0"
             />
           ) : (
@@ -74,10 +79,12 @@ export function AlumniCard({
                 {displayName}
               </h3>
               {badgeVariant && <Badge variant={badgeVariant} />}
+              {hasOpenReferral && <Badge variant="hiring" />}
             </div>
             <p className="text-sm text-text-muted mt-0.5">
               Class {graduationYear} · {programme}
             </p>
+            <p className="text-xs text-text-muted">{school}</p>
             {(jobTitle || currentCompany) && (
               <p className="text-sm text-text-primary mt-1">
                 {jobTitle}

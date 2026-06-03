@@ -4,20 +4,30 @@ import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Badge } from "@/components/shared/Badge";
 import { formatDate } from "@/lib/utils";
-import { ShieldCheck, ShieldOff, Search } from "lucide-react";
+import { Download, ShieldCheck, ShieldOff, Search } from "lucide-react";
 import { useState } from "react";
+import { Doc } from "@/convex/_generated/dataModel";
+
+type ListedProfile = {
+  userId: string;
+  displayName?: string;
+  school?: string;
+  programme?: string;
+  graduationYear?: number;
+};
 
 export default function AdminAlumniPage() {
   const users = useQuery(api.users.listUsers);
   const profiles = useQuery(api.profiles.listProfiles, {});
   const updateVerification = useMutation(api.users.updateVerificationStatus);
-  const updateRole = useMutation(api.users.updateRole);
 
   const [search, setSearch] = useState("");
 
-  const profileMap = new Map(profiles?.map((p) => [p.userId, p]));
+  const profileMap = new Map<string, ListedProfile>(
+    (profiles ?? []).map((profile: ListedProfile) => [profile.userId, profile])
+  );
 
-  const filtered = users?.filter((u) => {
+  const filtered: Doc<"users">[] = (users ?? []).filter((u: Doc<"users">) => {
     if (!search) return true;
     const profile = profileMap.get(u._id);
     const term = search.toLowerCase();
@@ -28,11 +38,54 @@ export default function AdminAlumniPage() {
     );
   });
 
+  const exportCsv = () => {
+    if (!filtered) return;
+    const rows = [
+      ["Name", "Email", "Role", "Verification", "School", "Programme", "Graduation Year", "Joined"],
+      ...filtered.map((user) => {
+        const profile = profileMap.get(user._id);
+        return [
+          profile?.displayName ?? "",
+          user.email,
+          user.role,
+          user.verificationStatus,
+          profile?.school ?? "",
+          profile?.programme ?? "",
+          profile?.graduationYear?.toString() ?? "",
+          formatDate(user.createdAt),
+        ];
+      }),
+    ];
+    const csv = rows
+      .map((row) =>
+        row
+          .map((cell) => `"${String(cell).replaceAll('"', '""')}"`)
+          .join(",")
+      )
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "woxsen-alumni-export.csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-3">
         <h1 className="text-h1 text-text-primary">Alumni Management</h1>
-        <span className="text-sm text-text-muted">{users?.length ?? 0} total</span>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-text-muted">{users?.length ?? 0} total</span>
+          <button
+            onClick={exportCsv}
+            className="inline-flex items-center gap-2 bg-white text-primary border border-primary font-semibold px-4 h-10 rounded-xl hover:bg-primary-soft transition-all text-sm"
+          >
+            <Download className="w-4 h-4" />
+            Export CSV
+          </button>
+        </div>
       </div>
 
       <div className="relative">

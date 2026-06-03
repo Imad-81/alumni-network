@@ -1,9 +1,98 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
+import { internalMutation, mutation, query } from "./_generated/server";
 import { requireAuth, requireRole } from "./_helpers";
 
-// ── Create User (called from webhook) ──
-export const createUser = mutation({
+type UserRole = "alumni" | "ctd_staff" | "admin";
+type VerificationStatus =
+  | "unverified"
+  | "email_verified"
+  | "woxsen_verified"
+  | "ctd_verified";
+
+function getSyncedVerificationStatus(
+  role: UserRole,
+  incomingStatus: VerificationStatus,
+  existingStatus?: VerificationStatus
+): VerificationStatus {
+  if (role === "ctd_staff") return "ctd_verified";
+  if (!existingStatus) return incomingStatus;
+  if (existingStatus === "woxsen_verified") return existingStatus;
+  if (existingStatus === "ctd_verified") return incomingStatus;
+  if (
+    existingStatus === "unverified" &&
+    incomingStatus === "email_verified"
+  ) {
+    return incomingStatus;
+  }
+  return existingStatus;
+}
+
+// ── Ensure Current User (fallback for webhook timing/setup) ──
+export const ensureCurrentUser = mutation({
+  args: {
+    email: v.optional(v.string()),
+    emailVerified: v.optional(v.boolean()),
+  },
+  handler: async (ctx, args) => {
+    const identity = await ctx.auth.getUserIdentity();
+    if (!identity) {
+      throw new Error("Not authenticated");
+    }
+
+    const existing = await ctx.db
+      .query("users")
+      .withIndex("by_clerkId", (q) => q.eq("clerkId", identity.subject))
+      .unique();
+
+    const email = identity.email ?? args.email;
+    if (!email) {
+      throw new Error("Authenticated Clerk session is missing an email");
+    }
+
+    const verificationStatus: VerificationStatus =
+      identity.emailVerified || args.emailVerified
+        ? "email_verified"
+        : "unverified";
+
+    if (existing) {
+      const patch: {
+        email?: string;
+        verificationStatus?: VerificationStatus;
+      } = {};
+
+      if (existing.email !== email) {
+        patch.email = email;
+      }
+      if (
+        existing.verificationStatus === "unverified" &&
+        verificationStatus === "email_verified"
+      ) {
+        patch.verificationStatus = "email_verified";
+      }
+
+      if (Object.keys(patch).length > 0) {
+        await ctx.db.patch(existing._id, patch);
+        return await ctx.db.get(existing._id);
+      }
+
+      return existing;
+    }
+
+    const userId = await ctx.db.insert("users", {
+      clerkId: identity.subject,
+      email,
+      role: "alumni",
+      verificationStatus,
+      onboardingComplete: false,
+      createdAt: Date.now(),
+    });
+
+    return await ctx.db.get(userId);
+  },
+});
+
+// ── Sync User (called from Clerk webhook) ──
+export const syncUserFromClerk = internalMutation({
   args: {
     clerkId: v.string(),
     email: v.string(),
@@ -21,16 +110,37 @@ export const createUser = mutation({
     onboardingComplete: v.boolean(),
   },
   handler: async (ctx, args) => {
-    // Check if user already exists
     const existing = await ctx.db
       .query("users")
       .withIndex("by_clerkId", (q) => q.eq("clerkId", args.clerkId))
       .unique();
 
-    if (existing) return existing._id;
+    if (existing) {
+      const verificationStatus = getSyncedVerificationStatus(
+        args.role,
+        args.verificationStatus,
+        existing.verificationStatus
+      );
+      const patch: {
+        email: string;
+        role: UserRole;
+        verificationStatus: VerificationStatus;
+      } = {
+        email: args.email,
+        role: args.role,
+        verificationStatus,
+      };
+
+      await ctx.db.patch(existing._id, patch);
+      return existing._id;
+    }
 
     return await ctx.db.insert("users", {
       ...args,
+      verificationStatus: getSyncedVerificationStatus(
+        args.role,
+        args.verificationStatus
+      ),
       createdAt: Date.now(),
     });
   },
@@ -49,7 +159,34 @@ export const updateRole = mutation({
   handler: async (ctx, args) => {
     const currentUser = await requireAuth(ctx);
     requireRole(currentUser, ["admin"]);
-    await ctx.db.patch(args.userId, { role: args.role });
+
+    const patch: {
+      role: UserRole;
+      verificationStatus?: VerificationStatus;
+    } = { role: args.role };
+
+    if (args.role === "ctd_staff") {
+      patch.verificationStatus = "ctd_verified";
+    } else {
+      const targetUser = await ctx.db.get(args.userId);
+      if (targetUser?.verificationStatus === "ctd_verified") {
+        patch.verificationStatus = "email_verified";
+      }
+    }
+
+    await ctx.db.patch(args.userId, patch);
+
+    if (args.role === "ctd_staff") {
+      await ctx.db.insert("notifications", {
+        userId: args.userId,
+        type: "badge_granted",
+        title: "CTD access granted",
+        body: "Your account now has CTD staff access.",
+        linkTo: "/dashboard",
+        read: false,
+        createdAt: Date.now(),
+      });
+    }
   },
 });
 
@@ -70,6 +207,27 @@ export const updateVerificationStatus = mutation({
     await ctx.db.patch(args.userId, {
       verificationStatus: args.verificationStatus,
     });
+
+    if (
+      args.verificationStatus === "woxsen_verified" ||
+      args.verificationStatus === "ctd_verified"
+    ) {
+      await ctx.db.insert("notifications", {
+        userId: args.userId,
+        type: "badge_granted",
+        title:
+          args.verificationStatus === "woxsen_verified"
+            ? "Woxsen Verified badge granted"
+            : "CTD Verified badge granted",
+        body:
+          args.verificationStatus === "woxsen_verified"
+            ? "Your profile has been verified against university records."
+            : "Your CTD staff status has been verified.",
+        linkTo: "/dashboard",
+        read: false,
+        createdAt: Date.now(),
+      });
+    }
   },
 });
 
@@ -136,12 +294,19 @@ export const countByRole = query({
       )
     ),
   },
-  handler: async (ctx) => {
+  handler: async (ctx, args) => {
     const identity = await ctx.auth.getUserIdentity();
     if (!identity) return 0;
 
-    const users = await ctx.db.query("users").collect();
-    return users.length;
+    if (args.role) {
+      const users = await ctx.db
+        .query("users")
+        .withIndex("by_role", (q) => q.eq("role", args.role!))
+        .collect();
+      return users.length;
+    }
+
+    return (await ctx.db.query("users").collect()).length;
   },
 });
 
@@ -155,5 +320,35 @@ export const countNewUsers = query({
     const since = Date.now() - args.days * 24 * 60 * 60 * 1000;
     const users = await ctx.db.query("users").collect();
     return users.filter((u) => u.createdAt >= since).length;
+  },
+});
+
+// ── Registration Trend (admin only) ──
+export const registrationTrend = query({
+  args: { months: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const currentUser = await requireAuth(ctx);
+    requireRole(currentUser, ["admin"]);
+
+    const months = args.months ?? 6;
+    const now = new Date();
+    const buckets = Array.from({ length: months }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - (months - 1 - index), 1);
+      return {
+        key: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`,
+        label: date.toLocaleString("en", { month: "short", year: "numeric" }),
+        count: 0,
+      };
+    });
+
+    const users = await ctx.db.query("users").collect();
+    for (const user of users) {
+      const created = new Date(user.createdAt);
+      const key = `${created.getFullYear()}-${String(created.getMonth() + 1).padStart(2, "0")}`;
+      const bucket = buckets.find((b) => b.key === key);
+      if (bucket) bucket.count += 1;
+    }
+
+    return buckets;
   },
 });

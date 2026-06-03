@@ -53,3 +53,12 @@ export function requireRole(
     );
   }
 }
+
+export function requireVerifiedAlumni(user: Doc<"users">): void {
+  if (
+    user.role !== "alumni" ||
+    user.verificationStatus !== "woxsen_verified"
+  ) {
+    throw new Error("Only Woxsen Verified alumni can perform this action");
+  }
+}

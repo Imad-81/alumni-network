@@ -6,6 +6,7 @@ import { formatRelativeTime } from "@/lib/utils";
 import { motion } from "framer-motion";
 import { Bell, Calendar, Briefcase, ShieldCheck, Users, CheckCheck } from "lucide-react";
 import Link from "next/link";
+import { Doc } from "@/convex/_generated/dataModel";
 
 const iconMap: Record<string, React.ReactNode> = {
   event_new: <Calendar className="w-4 h-4 text-primary" />,
@@ -20,7 +21,8 @@ export default function NotificationsPage() {
   const markRead = useMutation(api.notifications.markRead);
   const markAllRead = useMutation(api.notifications.markAllRead);
 
-  const unreadCount = notifications?.filter((n) => !n.read).length ?? 0;
+  const notificationRows = (notifications ?? []) as Doc<"notifications">[];
+  const unreadCount = notificationRows.filter((notification) => !notification.read).length;
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -50,7 +52,7 @@ export default function NotificationsPage() {
       )}
 
       <div className="space-y-2">
-        {notifications?.map((notif, i) => (
+        {notificationRows.map((notif, i) => (
           <motion.div
             key={notif._id}
             initial={{ opacity: 0, x: -5 }}

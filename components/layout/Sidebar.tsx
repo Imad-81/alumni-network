@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
@@ -116,9 +117,11 @@ export function Sidebar() {
           className="flex items-center gap-3 px-3 py-2.5 rounded-xl hover:bg-bg transition-colors"
         >
           {profile?.photoUrl ? (
-            <img
+            <Image
               src={profile.photoUrl}
               alt={profile.displayName}
+              width={36}
+              height={36}
               className="w-9 h-9 rounded-full object-cover border border-border"
             />
           ) : (

@@ -1,9 +1,12 @@
 "use client";
 
-import { useState } from "react";
+/* eslint-disable react-hooks/set-state-in-effect */
+
+import Image from "next/image";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useUser } from "@clerk/nextjs";
-import { useMutation } from "convex/react";
+import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { motion, AnimatePresence } from "framer-motion";
 import { TagInput } from "@/components/shared/TagInput";
@@ -19,12 +22,22 @@ const steps = [
 
 export default function OnboardingPage() {
   const router = useRouter();
-  const { user: clerkUser } = useUser();
+  const { isLoaded: clerkLoaded, user: clerkUser } = useUser();
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
   const createProfile = useMutation(api.profiles.createProfile);
+  const ensureCurrentUser = useMutation(api.users.ensureCurrentUser);
   const generateUploadUrl = useMutation(api.files.generateUploadUrl);
+  const saveOnboardingDraft = useMutation(api.profiles.saveOnboardingDraft);
+  const draft = useQuery(
+    api.profiles.getMyOnboardingDraft,
+    isAuthenticated ? {} : "skip"
+  );
 
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [accountReady, setAccountReady] = useState(false);
+  const [accountError, setAccountError] = useState("");
 
   // Step 1 — Academic
   const [graduationYear, setGraduationYear] = useState<number>(2023);
@@ -48,10 +61,107 @@ export default function OnboardingPage() {
   const [skills, setSkills] = useState<string[]>([]);
   const [photoFile, setPhotoFile] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string>("");
+  const [notifEvents, setNotifEvents] = useState(true);
+  const [notifJobs, setNotifJobs] = useState(false);
+  const [notifGeneral, setNotifGeneral] = useState(true);
+
+  const clerkEmail =
+    clerkUser?.primaryEmailAddress?.emailAddress ??
+    clerkUser?.emailAddresses[0]?.emailAddress;
+  const clerkEmailVerified =
+    clerkUser?.primaryEmailAddress?.verification?.status === "verified";
+
+  useEffect(() => {
+    if (
+      !isAuthenticated ||
+      !clerkLoaded ||
+      accountReady ||
+      accountError
+    ) {
+      return;
+    }
+
+    let cancelled = false;
+
+    ensureCurrentUser({
+      email: clerkEmail,
+      emailVerified: clerkEmailVerified,
+    })
+      .then(() => {
+        if (!cancelled) setAccountReady(true);
+      })
+      .catch((error) => {
+        console.error("Account setup failed:", error);
+        if (!cancelled) {
+          setAccountError("Could not connect your Clerk session to Convex.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    accountError,
+    accountReady,
+    clerkEmail,
+    clerkEmailVerified,
+    clerkLoaded,
+    ensureCurrentUser,
+    isAuthenticated,
+  ]);
+
+  useEffect(() => {
+    if (!draft || draftLoaded) return;
+    const data = draft.data as Partial<{
+      graduationYear: number;
+      school: string;
+      programme: string;
+      specialisation: string;
+      batch: string;
+      rollNumber: string;
+      currentStatus: string;
+      currentCompany: string;
+      jobTitle: string;
+      industry: string;
+      city: string;
+      country: string;
+      linkedinUrl: string;
+      bio: string;
+      skills: string[];
+      notifEvents: boolean;
+      notifJobs: boolean;
+      notifGeneral: boolean;
+    }>;
+
+    setStep(draft.step);
+    setGraduationYear(data.graduationYear ?? 2023);
+    setSchool(data.school ?? "");
+    setProgramme(data.programme ?? "");
+    setSpecialisation(data.specialisation ?? "");
+    setBatch(data.batch ?? "");
+    setRollNumber(data.rollNumber ?? "");
+    setCurrentStatus(data.currentStatus ?? "");
+    setCurrentCompany(data.currentCompany ?? "");
+    setJobTitle(data.jobTitle ?? "");
+    setIndustry(data.industry ?? "");
+    setCity(data.city ?? "");
+    setCountry(data.country ?? "");
+    setLinkedinUrl(data.linkedinUrl ?? "");
+    setBio(data.bio ?? "");
+    setSkills(data.skills ?? []);
+    setNotifEvents(data.notifEvents ?? true);
+    setNotifJobs(data.notifJobs ?? false);
+    setNotifGeneral(data.notifGeneral ?? true);
+    setDraftLoaded(true);
+  }, [draft, draftLoaded]);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      alert("Use a JPG, PNG, or WebP image");
+      return;
+    }
     if (file.size > 5 * 1024 * 1024) {
       alert("Photo must be under 5MB");
       return;
@@ -67,8 +177,43 @@ export default function OnboardingPage() {
       .slice(0, 20) + Math.floor(Math.random() * 1000);
   };
 
+  const draftData = () => ({
+    graduationYear,
+    school,
+    programme,
+    specialisation,
+    batch,
+    rollNumber,
+    currentStatus,
+    currentCompany,
+    jobTitle,
+    industry,
+    city,
+    country,
+    linkedinUrl,
+    bio,
+    skills,
+    notifEvents,
+    notifJobs,
+    notifGeneral,
+  });
+
+  const persistDraft = async (nextStep: number) => {
+    if (!accountReady) return;
+
+    await saveOnboardingDraft({
+      step: nextStep,
+      data: draftData(),
+    });
+  };
+
   const handleSubmit = async () => {
     if (!school || !programme) return;
+    if (!accountReady) {
+      alert("Please wait for account setup to finish, then try again.");
+      return;
+    }
+
     setLoading(true);
 
     try {
@@ -108,6 +253,9 @@ export default function OnboardingPage() {
         bio: bio || undefined,
         skills: skills.length > 0 ? skills : undefined,
         photoStorageId,
+        notifEvents,
+        notifJobs,
+        notifGeneral,
       });
 
       router.push("/dashboard");
@@ -120,17 +268,74 @@ export default function OnboardingPage() {
   };
 
   const canProceedStep1 = school && programme && graduationYear;
-  const canProceedStep2 = true; // All optional
-  const canSubmit = canProceedStep1;
-
-  const goNext = () => {
-    if (step < 2) setStep(step + 1);
+  const goNext = async () => {
+    if (step < 2) {
+      const nextStep = step + 1;
+      await persistDraft(nextStep);
+      setStep(nextStep);
+    }
     else handleSubmit();
   };
 
-  const goBack = () => {
-    if (step > 0) setStep(step - 1);
+  const goBack = async () => {
+    if (step > 0) {
+      const nextStep = step - 1;
+      await persistDraft(nextStep);
+      setStep(nextStep);
+    }
   };
+
+  if (authLoading || (isAuthenticated && !accountReady && !accountError)) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-soft/40 via-bg to-white flex items-center justify-center">
+        <div className="w-8 h-8 border-3 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-soft/40 via-bg to-white flex items-center justify-center px-4">
+        <div className="max-w-md bg-white rounded-2xl border border-border p-8 shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
+          <h1 className="text-h2 text-text-primary">Session still connecting</h1>
+          <p className="text-text-muted mt-2">
+            Clerk is signed in, but Convex has not accepted the session token
+            yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className="mt-6 inline-flex items-center justify-center h-11 px-5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-hover transition-colors"
+          >
+            Refresh Session
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (accountError) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-primary-soft/40 via-bg to-white flex items-center justify-center px-4">
+        <div className="max-w-md bg-white rounded-2xl border border-border p-8 shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
+          <h1 className="text-h2 text-text-primary">Account setup failed</h1>
+          <p className="text-text-muted mt-2">
+            Your Clerk session is active, but Convex could not verify it yet.
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setAccountError("");
+              setAccountReady(false);
+            }}
+            className="mt-6 inline-flex items-center justify-center h-11 px-5 rounded-xl bg-primary text-white font-semibold hover:bg-primary-hover transition-colors"
+          >
+            Try Again
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary-soft/40 via-bg to-white flex flex-col">
@@ -392,10 +597,13 @@ export default function OnboardingPage() {
                     </label>
                     <div className="flex items-center gap-4">
                       {photoPreview ? (
-                        <img
+                        <Image
                           src={photoPreview}
                           alt="Preview"
+                          width={80}
+                          height={80}
                           className="w-20 h-20 rounded-full object-cover border-2 border-border"
+                          unoptimized={photoPreview.startsWith("blob:")}
                         />
                       ) : (
                         <div className="w-20 h-20 rounded-full bg-primary-soft flex items-center justify-center">
@@ -444,6 +652,26 @@ export default function OnboardingPage() {
                       maxTags={10}
                     />
                   </div>
+                  <div className="space-y-3 rounded-xl border border-border bg-bg/50 p-4">
+                    <p className="text-sm font-semibold text-text-primary">
+                      Notification Preferences
+                    </p>
+                    <ToggleRow
+                      label="University events"
+                      checked={notifEvents}
+                      onChange={setNotifEvents}
+                    />
+                    <ToggleRow
+                      label="General platform updates"
+                      checked={notifGeneral}
+                      onChange={setNotifGeneral}
+                    />
+                    <ToggleRow
+                      label="Job opportunity alerts"
+                      checked={notifJobs}
+                      onChange={setNotifJobs}
+                    />
+                  </div>
                 </div>
               )}
 
@@ -464,7 +692,10 @@ export default function OnboardingPage() {
                 <div className="flex items-center gap-3">
                   {step > 0 && step < 2 && (
                     <button
-                      onClick={() => setStep(2)}
+                      onClick={async () => {
+                        await persistDraft(2);
+                        setStep(2);
+                      }}
                       className="text-text-muted hover:text-text-primary text-sm font-medium transition-colors"
                     >
                       Skip for now
@@ -473,7 +704,9 @@ export default function OnboardingPage() {
                   <button
                     onClick={goNext}
                     disabled={
-                      (step === 0 && !canProceedStep1) || loading
+                      (step === 0 && !canProceedStep1) ||
+                      loading ||
+                      !accountReady
                     }
                     className="inline-flex items-center gap-2 bg-primary text-white font-semibold px-6 h-12 rounded-xl hover:bg-primary-hover active:scale-[0.98] transition-all duration-150 disabled:opacity-50 disabled:cursor-not-allowed"
                   >
@@ -498,5 +731,27 @@ export default function OnboardingPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function ToggleRow({
+  label,
+  checked,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-4 cursor-pointer">
+      <span className="text-sm text-text-muted">{label}</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        className="w-4 h-4 rounded border-border text-primary focus:ring-primary"
+      />
+    </label>
   );
 }

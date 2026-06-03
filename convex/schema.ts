@@ -58,6 +58,11 @@ export default defineSchema({
     linkedinUrl: v.optional(v.string()),
     skills: v.array(v.string()),
 
+    // Notification preferences
+    notifEvents: v.optional(v.boolean()),
+    notifJobs: v.optional(v.boolean()),
+    notifGeneral: v.optional(v.boolean()),
+
     updatedAt: v.number(),
   })
     .index("by_userId", ["userId"])
@@ -92,6 +97,8 @@ export default defineSchema({
     ),
     expiresAt: v.optional(v.number()),
     isFeatured: v.boolean(),
+    followUp: v.optional(v.boolean()),
+    updatedAt: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_alumniId", ["alumniId"])
@@ -118,6 +125,7 @@ export default defineSchema({
       v.literal("published"),
       v.literal("cancelled")
     ),
+    updatedAt: v.optional(v.number()),
     createdAt: v.number(),
   })
     .index("by_status", ["status"])
@@ -157,4 +165,12 @@ export default defineSchema({
   })
     .index("by_user", ["userId"])
     .index("by_user_read", ["userId", "read"]),
+
+  // ── Onboarding Drafts ──
+  onboardingDrafts: defineTable({
+    userId: v.id("users"),
+    step: v.number(),
+    data: v.any(),
+    updatedAt: v.number(),
+  }).index("by_userId", ["userId"]),
 });

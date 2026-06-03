@@ -1,9 +1,11 @@
 import { v } from "convex/values";
-import { mutation, query } from "./_generated/server";
-import { requireAuth } from "./_helpers";
+import { internalMutation, mutation, query } from "./_generated/server";
+import { requireAuth, requireRole } from "./_helpers";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 // ── Create Notification ──
-export const createNotification = mutation({
+export const createNotification = internalMutation({
   args: {
     userId: v.id("users"),
     type: v.union(
@@ -23,6 +25,66 @@ export const createNotification = mutation({
       read: false,
       createdAt: Date.now(),
     });
+  },
+});
+
+// ── Scheduled Event Reminder (going RSVPs, 24h before) ──
+export const sendEventReminder = internalMutation({
+  args: {
+    eventId: v.id("events"),
+  },
+  handler: async (ctx, args) => {
+    const event = await ctx.db.get(args.eventId);
+    const now = Date.now();
+
+    if (!event || event.status !== "published" || event.startDate <= now) {
+      return { sent: 0 };
+    }
+
+    if (event.startDate - now > DAY_MS + 5 * 60 * 1000) {
+      return { sent: 0 };
+    }
+
+    const goingRsvps = (
+      await ctx.db
+        .query("rsvps")
+        .withIndex("by_event", (q) => q.eq("eventId", args.eventId))
+        .collect()
+    ).filter((rsvp) => rsvp.status === "going");
+
+    let sent = 0;
+    const linkTo = `/events/${args.eventId}`;
+    for (const rsvp of goingRsvps) {
+      const profile = await ctx.db
+        .query("profiles")
+        .withIndex("by_userId", (q) => q.eq("userId", rsvp.userId))
+        .unique();
+      if (profile?.notifEvents === false) continue;
+
+      const existing = await ctx.db
+        .query("notifications")
+        .withIndex("by_user", (q) => q.eq("userId", rsvp.userId))
+        .collect();
+      const alreadySent = existing.some(
+        (notification) =>
+          notification.type === "event_reminder" &&
+          notification.linkTo === linkTo
+      );
+      if (alreadySent) continue;
+
+      await ctx.db.insert("notifications", {
+        userId: rsvp.userId,
+        type: "event_reminder",
+        title: "Event reminder",
+        body: `${event.title} starts in about 24 hours.`,
+        linkTo,
+        read: false,
+        createdAt: now,
+      });
+      sent += 1;
+    }
+
+    return { sent };
   },
 });
 
@@ -46,12 +108,12 @@ export const broadcastNotification = mutation({
         v.literal("admin")
       )
     ),
+    school: v.optional(v.string()),
+    graduationYear: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const currentUser = await requireAuth(ctx);
-    if (currentUser.role !== "admin") {
-      throw new Error("Only admins can broadcast notifications");
-    }
+    requireRole(currentUser, ["admin"]);
 
     let users;
     if (args.targetRole) {
@@ -63,8 +125,30 @@ export const broadcastNotification = mutation({
       users = await ctx.db.query("users").collect();
     }
 
-    const { targetRole, ...notifData } = args;
+    if (args.school || args.graduationYear) {
+      const filtered = [];
+      for (const user of users) {
+        const profile = await ctx.db
+          .query("profiles")
+          .withIndex("by_userId", (q) => q.eq("userId", user._id))
+          .unique();
+        if (!profile) continue;
+        if (args.school && profile.school !== args.school) continue;
+        if (
+          args.graduationYear &&
+          profile.graduationYear !== args.graduationYear
+        ) {
+          continue;
+        }
+        filtered.push(user);
+      }
+      users = filtered;
+    }
+
+    const { targetRole, school, graduationYear, ...notifData } = args;
     void targetRole;
+    void school;
+    void graduationYear;
 
     for (const user of users) {
       await ctx.db.insert("notifications", {
@@ -78,6 +162,57 @@ export const broadcastNotification = mutation({
     return { sent: users.length };
   },
 });
+
+// ── Email Recipients for Broadcasts (admin only) ──
+export const listEmailRecipients = query({
+  args: {
+    targetRole: v.optional(
+      v.union(
+        v.literal("alumni"),
+        v.literal("ctd_staff"),
+        v.literal("admin")
+      )
+    ),
+    school: v.optional(v.string()),
+    graduationYear: v.optional(v.number()),
+  },
+  handler: async (ctx, args) => {
+    const currentUser = await requireAuth(ctx);
+    requireRole(currentUser, ["admin"]);
+
+    let users;
+    if (args.targetRole) {
+      users = await ctx.db
+        .query("users")
+        .withIndex("by_role", (q) => q.eq("role", args.targetRole!))
+        .collect();
+    } else {
+      users = await ctx.db.query("users").collect();
+    }
+
+    const recipients = [];
+    for (const user of users) {
+      if (args.school || args.graduationYear) {
+        const profile = await ctx.db
+          .query("profiles")
+          .withIndex("by_userId", (q) => q.eq("userId", user._id))
+          .unique();
+        if (!profile) continue;
+        if (args.school && profile.school !== args.school) continue;
+        if (
+          args.graduationYear &&
+          profile.graduationYear !== args.graduationYear
+        ) {
+          continue;
+        }
+      }
+      recipients.push(user.email);
+    }
+
+    return recipients;
+  },
+});
+
 
 // ── Mark Notification as Read ──
 export const markRead = mutation({

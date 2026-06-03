@@ -2,18 +2,27 @@
 
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
-import { Badge } from "@/components/shared/Badge";
 import { formatDate } from "@/lib/utils";
 import { UserCog, UserPlus, UserMinus } from "lucide-react";
+import { Doc } from "@/convex/_generated/dataModel";
+
+type ListedProfile = {
+  userId: string;
+  displayName?: string;
+};
 
 export default function AdminStaffPage() {
   const users = useQuery(api.users.listUsers);
   const updateRole = useMutation(api.users.updateRole);
   const profiles = useQuery(api.profiles.listProfiles, {});
 
-  const profileMap = new Map(profiles?.map((p) => [p.userId, p]));
-  const ctdStaff = users?.filter((u) => u.role === "ctd_staff") ?? [];
-  const nonStaff = users?.filter((u) => u.role === "alumni") ?? [];
+  const profileMap = new Map<string, ListedProfile>(
+    (profiles ?? []).map((profile: ListedProfile) => [profile.userId, profile])
+  );
+  const ctdStaff: Doc<"users">[] =
+    users?.filter((user: Doc<"users">) => user.role === "ctd_staff") ?? [];
+  const nonStaff: Doc<"users">[] =
+    users?.filter((user: Doc<"users">) => user.role === "alumni") ?? [];
 
   return (
     <div className="space-y-8">

@@ -1,18 +1,24 @@
 "use client";
 
+import Image from "next/image";
 import { useParams } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Badge, getVerificationBadgeVariant } from "@/components/shared/Badge";
+import { Drawer } from "@/components/layout/Drawer";
+import { EditProfileForm } from "@/components/profile/EditProfileForm";
 import { getInitials, formatStatus } from "@/lib/utils";
 import { motion } from "framer-motion";
-import { MapPin, Briefcase, GraduationCap, Globe, Mail, ArrowLeft } from "lucide-react";
+import { MapPin, Briefcase, GraduationCap, Globe, Mail, ArrowLeft, Pencil } from "lucide-react";
 import Link from "next/link";
 
 export default function AlumniProfilePage() {
   const params = useParams();
   const username = params.username as string;
   const profile = useQuery(api.profiles.getProfileByUsername, { username });
+  const myProfile = useQuery(api.profiles.getMyProfile);
+  const [editOpen, setEditOpen] = useState(false);
 
   if (profile === undefined) {
     return (
@@ -38,6 +44,7 @@ export default function AlumniProfilePage() {
     ? getVerificationBadgeVariant(profile.verificationStatus)
     : null;
   const location = [profile.city, profile.country].filter(Boolean).join(", ");
+  const isOwnProfile = myProfile?.userId === profile.userId;
 
   return (
     <motion.div
@@ -55,6 +62,17 @@ export default function AlumniProfilePage() {
         Back to Directory
       </Link>
 
+      {isOwnProfile && (
+        <button
+          type="button"
+          onClick={() => setEditOpen(true)}
+          className="fixed bottom-24 right-6 z-30 inline-flex items-center gap-2 bg-white text-primary border border-primary font-semibold px-4 h-11 rounded-xl shadow-[0_4px_24px_rgba(0,0,0,0.10)] hover:bg-primary-soft transition-all"
+        >
+          <Pencil className="w-4 h-4" />
+          Edit Profile
+        </button>
+      )}
+
       {/* Hero Card */}
       <div className="bg-white rounded-2xl border border-border overflow-hidden shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
         {/* Gradient Header */}
@@ -65,9 +83,11 @@ export default function AlumniProfilePage() {
         <div className="px-8 pb-8 -mt-12 relative">
           {/* Photo */}
           {profile.photoUrl ? (
-            <img
+            <Image
               src={profile.photoUrl}
               alt={profile.displayName}
+              width={96}
+              height={96}
               className="w-24 h-24 rounded-full object-cover border-4 border-white shadow-lg"
             />
           ) : (
@@ -80,6 +100,7 @@ export default function AlumniProfilePage() {
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-h1 text-text-primary">{profile.displayName}</h1>
               {badgeVariant && <Badge variant={badgeVariant} />}
+              {profile.hasOpenReferral && <Badge variant="hiring" />}
             </div>
             <p className="text-text-muted mt-1">
               Class {profile.graduationYear} · {profile.school}
@@ -113,7 +134,7 @@ export default function AlumniProfilePage() {
           )}
           {profile.skills.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2">
-              {profile.skills.map((skill) => (
+              {(profile.skills as string[]).map((skill) => (
                 <span
                   key={skill}
                   className="bg-primary-soft text-primary text-sm font-medium px-3 py-1 rounded-full"
@@ -176,22 +197,46 @@ export default function AlumniProfilePage() {
       </div>
 
       {/* Contact */}
-      {profile.linkedinUrl && (
+      {(profile.linkedinUrl || profile.contactEmail) && (
         <div className="bg-white rounded-2xl border border-border p-6 shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
           <div className="flex items-center gap-3 mb-4">
             <div className="w-1 h-6 bg-primary rounded-full" />
             <h2 className="text-h3 text-text-primary">Contact</h2>
           </div>
-          <a
-            href={profile.linkedinUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline"
-          >
-            <Globe className="w-4 h-4" />
-            LinkedIn Profile
-          </a>
+          <div className="flex flex-wrap gap-3">
+            {profile.linkedinUrl && (
+              <a
+                href={profile.linkedinUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline"
+              >
+                <Globe className="w-4 h-4" />
+                LinkedIn Profile
+              </a>
+            )}
+            {profile.contactEmail && (
+              <a
+                href={`mailto:${profile.contactEmail}`}
+                className="inline-flex items-center gap-2 text-primary text-sm font-medium hover:underline"
+              >
+                <Mail className="w-4 h-4" />
+                Email
+              </a>
+            )}
+          </div>
         </div>
+      )}
+
+      {isOwnProfile && myProfile && (
+        <Drawer
+          open={editOpen}
+          onClose={() => setEditOpen(false)}
+          title="Edit Profile"
+          className="max-w-[480px]"
+        >
+          <EditProfileForm profile={myProfile} />
+        </Drawer>
       )}
     </motion.div>
   );

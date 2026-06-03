@@ -1,6 +1,10 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
+import { internal } from "./_generated/api";
 import { requireAuth, requireRole } from "./_helpers";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const JOB_POST_LIMIT_PER_DAY = 5;
 
 // ── Create Job Posting (alumni) ──
 export const createJobPosting = mutation({
@@ -17,21 +21,79 @@ export const createJobPosting = mutation({
     skillsRequired: v.array(v.string()),
     location: v.optional(v.string()),
     isRemote: v.boolean(),
-    applyLink: v.optional(v.string()),
+    applyLink: v.string(),
     referralAvailable: v.boolean(),
     referralSlots: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx);
+    requireRole(user, ["alumni"]);
 
-    return await ctx.db.insert("jobPostings", {
+    const now = Date.now();
+    const recentPosts = (
+      await ctx.db
+        .query("jobPostings")
+        .withIndex("by_alumniId", (q) => q.eq("alumniId", user._id))
+        .collect()
+    ).filter((job) => job.createdAt >= now - DAY_MS);
+
+    if (recentPosts.length >= JOB_POST_LIMIT_PER_DAY) {
+      throw new Error("Daily job posting limit reached");
+    }
+
+    const jobId = await ctx.db.insert("jobPostings", {
       alumniId: user._id,
       ...args,
       status: "active",
       isFeatured: false,
-      createdAt: Date.now(),
+      followUp: false,
+      updatedAt: now,
+      createdAt: now,
     });
+
+    const ctdStaff = await ctx.db
+      .query("users")
+      .withIndex("by_role", (q) => q.eq("role", "ctd_staff"))
+      .collect();
+    const admins = await ctx.db
+      .query("users")
+      .withIndex("by_role", (q) => q.eq("role", "admin"))
+      .collect();
+
+    for (const recipient of [...ctdStaff, ...admins]) {
+      await ctx.db.insert("notifications", {
+        userId: recipient._id,
+        type: "job_new",
+        title: "New alumni job posting",
+        body: `${args.roleTitle} at ${args.companyName} was submitted for CTD review.`,
+        linkTo: `/jobs/${jobId}`,
+        read: false,
+        createdAt: now,
+      });
+    }
+
+    await ctx.db.insert("notifications", {
+      userId: user._id,
+      type: "job_new",
+      title: "Job posting shared",
+      body: `${args.roleTitle} at ${args.companyName} is now visible to the CTD team.`,
+      linkTo: "/dashboard",
+      read: false,
+      createdAt: now,
+    });
+
+    await ctx.scheduler.runAfter(
+      0,
+      internal.emails.sendJobPostingConfirmation,
+      {
+        to: user.email,
+        companyName: args.companyName,
+        roleTitle: args.roleTitle,
+      }
+    );
+
+    return jobId;
   },
 });
 
@@ -49,20 +111,27 @@ export const updateJobPosting = mutation({
     referralAvailable: v.optional(v.boolean()),
     referralSlots: v.optional(v.number()),
     expiresAt: v.optional(v.number()),
+    status: v.optional(
+      v.union(
+        v.literal("active"),
+        v.literal("closed"),
+        v.literal("expired")
+      )
+    ),
   },
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx);
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
 
-    // Only the poster or admin can edit
-    if (job.alumniId !== user._id && user.role !== "admin") {
+    // Poster can edit their own posting; CTD/admin can manage board records.
+    if (job.alumniId !== user._id && !["ctd_staff", "admin"].includes(user.role)) {
       throw new Error("Not authorized to edit this posting");
     }
 
     const { jobId, ...updates } = args;
     void jobId;
-    await ctx.db.patch(args.jobId, updates);
+    await ctx.db.patch(args.jobId, { ...updates, updatedAt: Date.now() });
   },
 });
 
@@ -74,11 +143,11 @@ export const closeJobPosting = mutation({
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
 
-    if (job.alumniId !== user._id && user.role !== "admin") {
+    if (job.alumniId !== user._id && !["ctd_staff", "admin"].includes(user.role)) {
       throw new Error("Not authorized to close this posting");
     }
 
-    await ctx.db.patch(args.jobId, { status: "closed" });
+    await ctx.db.patch(args.jobId, { status: "closed", updatedAt: Date.now() });
   },
 });
 
@@ -90,7 +159,52 @@ export const toggleFeatured = mutation({
     requireRole(user, ["ctd_staff", "admin"]);
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
-    await ctx.db.patch(args.jobId, { isFeatured: !job.isFeatured });
+    await ctx.db.patch(args.jobId, {
+      isFeatured: !job.isFeatured,
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+// ── Toggle Follow-up Flag (CTD/admin) ──
+export const toggleFollowUp = mutation({
+  args: { jobId: v.id("jobPostings") },
+  handler: async (ctx, args) => {
+    const user = await requireAuth(ctx);
+    requireRole(user, ["ctd_staff", "admin"]);
+    const job = await ctx.db.get(args.jobId);
+    if (!job) throw new Error("Job posting not found");
+    await ctx.db.patch(args.jobId, {
+      followUp: !(job.followUp ?? false),
+      updatedAt: Date.now(),
+    });
+  },
+});
+
+// ── Expire active postings past expiry date ──
+export const archiveExpiredPosts = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireAuth(ctx);
+    requireRole(user, ["ctd_staff", "admin"]);
+    const now = Date.now();
+    const activeJobs = await ctx.db
+      .query("jobPostings")
+      .withIndex("by_status", (q) => q.eq("status", "active"))
+      .collect();
+
+    let archived = 0;
+    for (const job of activeJobs) {
+      if (job.expiresAt && job.expiresAt <= now) {
+        await ctx.db.patch(job._id, {
+          status: "expired",
+          updatedAt: now,
+        });
+        archived += 1;
+      }
+    }
+
+    return { archived };
   },
 });
 
@@ -104,7 +218,23 @@ export const listJobPostings = query({
         v.literal("expired")
       )
     ),
+    employmentType: v.optional(
+      v.union(
+        v.literal("full_time"),
+        v.literal("internship"),
+        v.literal("contract"),
+        v.literal("part_time")
+      )
+    ),
     referralOnly: v.optional(v.boolean()),
+    industry: v.optional(v.string()),
+    sortBy: v.optional(
+      v.union(
+        v.literal("createdAt"),
+        v.literal("expiresAt"),
+        v.literal("companyName")
+      )
+    ),
   },
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx);
@@ -124,14 +254,12 @@ export const listJobPostings = query({
       jobs = jobs.filter((j) => j.referralAvailable);
     }
 
-    // Sort: featured first, then by creation date desc
-    jobs.sort((a, b) => {
-      if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
-      return b.createdAt - a.createdAt;
-    });
+    if (args.employmentType) {
+      jobs = jobs.filter((j) => j.employmentType === args.employmentType);
+    }
 
     // Enrich with alumni profile data
-    return Promise.all(
+    let enriched = await Promise.all(
       jobs.map(async (job) => {
         const profile = await ctx.db
           .query("profiles")
@@ -142,9 +270,27 @@ export const listJobPostings = query({
           alumniName: profile?.displayName ?? "Unknown",
           alumniUsername: profile?.username,
           alumniPhotoUrl: profile?.photoUrl,
+          alumniIndustry: profile?.industry,
         };
       })
     );
+
+    if (args.industry) {
+      enriched = enriched.filter((job) => job.alumniIndustry === args.industry);
+    }
+
+    enriched.sort((a, b) => {
+      if (a.isFeatured !== b.isFeatured) return a.isFeatured ? -1 : 1;
+      if (args.sortBy === "companyName") {
+        return a.companyName.localeCompare(b.companyName);
+      }
+      if (args.sortBy === "expiresAt") {
+        return (a.expiresAt ?? Number.MAX_SAFE_INTEGER) - (b.expiresAt ?? Number.MAX_SAFE_INTEGER);
+      }
+      return b.createdAt - a.createdAt;
+    });
+
+    return enriched;
   },
 });
 
@@ -184,10 +330,11 @@ export const getMyJobPostings = query({
   args: {},
   handler: async (ctx) => {
     const user = await requireAuth(ctx);
-    return await ctx.db
+    const jobs = await ctx.db
       .query("jobPostings")
       .withIndex("by_alumniId", (q) => q.eq("alumniId", user._id))
       .collect();
+    return jobs.sort((a, b) => b.createdAt - a.createdAt);
   },
 });
 
@@ -218,5 +365,23 @@ export const countReferralJobs = query({
       )
       .collect();
     return jobs.length;
+  },
+});
+
+// ── Job Board Activity (admin analytics) ──
+export const boardActivity = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireAuth(ctx);
+    requireRole(user, ["admin"]);
+    const jobs = await ctx.db.query("jobPostings").collect();
+    return {
+      total: jobs.length,
+      active: jobs.filter((job) => job.status === "active").length,
+      closed: jobs.filter((job) => job.status === "closed").length,
+      expired: jobs.filter((job) => job.status === "expired").length,
+      referral: jobs.filter((job) => job.status === "active" && job.referralAvailable).length,
+      followUp: jobs.filter((job) => job.followUp).length,
+    };
   },
 });

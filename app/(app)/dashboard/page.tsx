@@ -1,13 +1,33 @@
 "use client";
 
-import { useQuery } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { useUser } from "@clerk/nextjs";
 import { StatCard } from "@/components/shared/StatCard";
+import { Badge } from "@/components/shared/Badge";
 import { motion } from "framer-motion";
-import { getGreeting, calculateProfileCompletion } from "@/lib/utils";
+import { getGreeting, calculateProfileCompletion, formatDate } from "@/lib/utils";
 import { Users, Calendar, Briefcase, TrendingUp, ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
+import { Doc, Id } from "@/convex/_generated/dataModel";
+
+type RecentJob = Doc<"jobPostings"> & {
+  alumniName?: string;
+};
+
+type DashboardEvent = {
+  _id: string;
+  title: string;
+  startDate: number;
+};
+
+type RecentProfile = {
+  _id: string;
+  username: string;
+  displayName: string;
+  graduationYear: number;
+  programme: string;
+};
 
 const fadeIn = {
   hidden: { opacity: 0, y: 10 },
@@ -24,11 +44,24 @@ export default function DashboardPage() {
   const profile = useQuery(api.profiles.getMyProfile);
   const totalUsers = useQuery(api.users.countByRole, {});
   const upcomingEvents = useQuery(api.events.countUpcomingEvents);
+  const upcomingEventList = useQuery(api.events.listEvents, {});
   const newUsersThisWeek = useQuery(api.users.countNewUsers, { days: 7 });
 
   // CTD-specific
   const activeJobs = useQuery(api.jobs.countActiveJobs);
   const referralJobs = useQuery(api.jobs.countReferralJobs);
+  const myJobs = useQuery(
+    api.jobs.getMyJobPostings,
+    currentUser?.role === "alumni" ? {} : "skip"
+  );
+  const recentJobs = useQuery(
+    api.jobs.listJobPostings,
+    currentUser?.role === "ctd_staff" || currentUser?.role === "admin"
+      ? { status: "active" }
+      : "skip"
+  );
+  const recentProfiles = useQuery(api.profiles.listProfiles, { limit: 4 });
+  const closeJob = useMutation(api.jobs.closeJobPosting);
 
   const isCTD = currentUser?.role === "ctd_staff" || currentUser?.role === "admin";
   const greeting = getGreeting();
@@ -172,8 +205,125 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
+      {currentUser?.role === "alumni" && myJobs && myJobs.length > 0 && (
+        <motion.div variants={fadeIn} custom={4}>
+          <h2 className="text-h3 text-text-primary mb-4">Your Job Posts</h2>
+          <div className="space-y-2">
+            {(myJobs as Doc<"jobPostings">[]).slice(0, 3).map((job) => (
+              <div
+                key={job._id}
+                className="bg-white rounded-xl border border-border p-4 flex items-center justify-between gap-4"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-text-primary">
+                    {job.roleTitle}
+                  </p>
+                  <p className="text-xs text-text-muted">
+                    {job.companyName} · {job.status}
+                  </p>
+                </div>
+                {job.status === "active" && (
+                  <button
+                    onClick={() =>
+                      closeJob({ jobId: job._id as Id<"jobPostings"> })
+                    }
+                    className="text-xs font-semibold text-destructive hover:underline"
+                  >
+                    Close
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
+      {isCTD && recentJobs && recentJobs.length > 0 && (
+        <motion.div variants={fadeIn} custom={4}>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-h3 text-text-primary">Recent Job Postings</h2>
+            <Link href="/jobs" className="text-sm font-semibold text-primary hover:underline">
+              View board
+            </Link>
+          </div>
+          <div className="grid md:grid-cols-2 gap-3">
+            {(recentJobs as RecentJob[]).slice(0, 4).map((job) => (
+              <Link
+                key={job._id}
+                href={`/jobs/${job._id}`}
+                className="bg-white rounded-xl border border-border p-4 hover:border-primary/30 transition-all"
+              >
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-semibold text-text-primary">
+                    {job.roleTitle}
+                  </p>
+                  {job.referralAvailable && <Badge variant="hiring" />}
+                </div>
+                <p className="text-xs text-text-muted mt-1">
+                  {job.companyName} · by {job.alumniName}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
+      {upcomingEventList && upcomingEventList.length > 0 && (
+        <motion.div variants={fadeIn} custom={5}>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-h3 text-text-primary">Upcoming Events</h2>
+            <Link href="/events" className="text-sm font-semibold text-primary hover:underline">
+              View events
+            </Link>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {(upcomingEventList as DashboardEvent[]).slice(0, 4).map((event) => (
+              <Link
+                key={event._id}
+                href={`/events/${event._id}`}
+                className="min-w-64 bg-white rounded-xl border border-border p-4 hover:border-primary/30 transition-all"
+              >
+                <p className="text-sm font-semibold text-text-primary">
+                  {event.title}
+                </p>
+                <p className="text-xs text-text-muted mt-1">
+                  {formatDate(event.startDate)}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
+      {recentProfiles && recentProfiles.length > 0 && (
+        <motion.div variants={fadeIn} custom={6}>
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-h3 text-text-primary">Recently Joined Alumni</h2>
+            <Link href="/directory" className="text-sm font-semibold text-primary hover:underline">
+              View directory
+            </Link>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {(recentProfiles as RecentProfile[]).slice(0, 4).map((recent) => (
+              <Link
+                key={recent._id}
+                href={`/alumni/${recent.username}`}
+                className="bg-white rounded-xl border border-border p-4 hover:border-primary/30 transition-all"
+              >
+                <p className="text-sm font-semibold text-text-primary">
+                  {recent.displayName}
+                </p>
+                <p className="text-xs text-text-muted mt-1">
+                  Class {recent.graduationYear} · {recent.programme}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </motion.div>
+      )}
+
       {/* Quick Links */}
-      <motion.div variants={fadeIn} custom={4}>
+      <motion.div variants={fadeIn} custom={7}>
         <div className="grid md:grid-cols-2 gap-4">
           <Link
             href="/directory"

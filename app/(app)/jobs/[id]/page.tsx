@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useQuery, useMutation } from "convex/react";
 import { api } from "@/convex/_generated/api";
@@ -7,7 +8,7 @@ import { Id } from "@/convex/_generated/dataModel";
 import { formatDate, formatEmploymentType } from "@/lib/utils";
 import { Badge } from "@/components/shared/Badge";
 import { motion } from "framer-motion";
-import { ArrowLeft, MapPin, Globe, ExternalLink, Star, Mail } from "lucide-react";
+import { ArrowLeft, MapPin, Globe, ExternalLink, Star, Mail, Flag } from "lucide-react";
 import Link from "next/link";
 
 export default function JobDetailPage() {
@@ -15,6 +16,7 @@ export default function JobDetailPage() {
   const jobId = params.id as string;
   const job = useQuery(api.jobs.getJobPosting, { jobId: jobId as Id<"jobPostings"> });
   const toggleFeatured = useMutation(api.jobs.toggleFeatured);
+  const toggleFollowUp = useMutation(api.jobs.toggleFollowUp);
   const closeJob = useMutation(api.jobs.closeJobPosting);
 
   if (job === undefined) return <div className="flex items-center justify-center h-[60vh]"><div className="w-8 h-8 border-3 border-primary/30 border-t-primary rounded-full animate-spin" /></div>;
@@ -49,7 +51,7 @@ export default function JobDetailPage() {
         {job.skillsRequired.length > 0 && (
           <div className="mb-6">
             <h3 className="text-sm font-semibold text-text-primary mb-2">Skills Required</h3>
-            <div className="flex flex-wrap gap-2">{job.skillsRequired.map((s) => <span key={s} className="bg-bg text-text-muted text-xs font-medium px-2.5 py-1 rounded-full">{s}</span>)}</div>
+            <div className="flex flex-wrap gap-2">{(job.skillsRequired as string[]).map((s) => <span key={s} className="bg-bg text-text-muted text-xs font-medium px-2.5 py-1 rounded-full">{s}</span>)}</div>
           </div>
         )}
 
@@ -64,7 +66,7 @@ export default function JobDetailPage() {
       <div className="bg-white rounded-2xl border border-border p-6 shadow-[0_4px_24px_rgba(0,0,0,0.06)]">
         <div className="flex items-center gap-3 mb-4"><div className="w-1 h-6 bg-primary rounded-full" /><h2 className="text-h3 text-text-primary">Posted By</h2></div>
         <div className="flex items-center gap-3">
-          {job.alumniPhotoUrl ? <img src={job.alumniPhotoUrl} alt="" className="w-10 h-10 rounded-full object-cover" /> : <div className="w-10 h-10 rounded-full bg-primary-soft text-primary flex items-center justify-center font-semibold text-sm">{job.alumniName?.[0]}</div>}
+          {job.alumniPhotoUrl ? <Image src={job.alumniPhotoUrl} alt={job.alumniName ?? "Alumni"} width={40} height={40} className="w-10 h-10 rounded-full object-cover" /> : <div className="w-10 h-10 rounded-full bg-primary-soft text-primary flex items-center justify-center font-semibold text-sm">{job.alumniName?.[0]}</div>}
           <div>
             <Link href={`/alumni/${job.alumniUsername}`} className="text-sm font-medium text-primary hover:underline">{job.alumniName}</Link>
             {job.alumniEmail && <p className="text-xs text-text-muted flex items-center gap-1"><Mail className="w-3 h-3" />{job.alumniEmail}</p>}
@@ -75,7 +77,10 @@ export default function JobDetailPage() {
       {/* Actions */}
       <div className="flex gap-3">
         <button onClick={() => toggleFeatured({ jobId: jobId as Id<"jobPostings"> })} className="px-4 h-10 rounded-xl border border-border text-sm font-medium text-text-muted hover:border-primary/30 transition-all">
-          {job.isFeatured ? "Unfeature" : "Feature"}
+          <span className="inline-flex items-center gap-2"><Star className="w-4 h-4" /> {job.isFeatured ? "Unfeature" : "Feature"}</span>
+        </button>
+        <button onClick={() => toggleFollowUp({ jobId: jobId as Id<"jobPostings"> })} className="px-4 h-10 rounded-xl border border-border text-sm font-medium text-text-muted hover:border-primary/30 transition-all">
+          <span className="inline-flex items-center gap-2"><Flag className="w-4 h-4" /> {job.followUp ? "Clear Follow-up" : "Flag Follow-up"}</span>
         </button>
         {job.status === "active" && (
           <button onClick={() => closeJob({ jobId: jobId as Id<"jobPostings"> })} className="px-4 h-10 rounded-xl bg-destructive-soft text-destructive text-sm font-medium hover:bg-destructive/10 transition-all">
