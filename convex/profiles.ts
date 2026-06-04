@@ -215,7 +215,9 @@ export const getMyProfile = query({
 export const getProfileByUsername = query({
   args: { username: v.string() },
   handler: async (ctx, args) => {
-    const currentUser = await requireAuth(ctx);
+    const currentUser = await getAuthUser(ctx);
+    if (!currentUser) return null;
+
     const profile = await ctx.db
       .query("profiles")
       .withIndex("by_username", (q) => q.eq("username", args.username))

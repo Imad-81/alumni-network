@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
-import { requireAuth, requireRole } from "./_helpers";
+import { getAuthUser, requireAuth, requireRole } from "./_helpers";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -251,7 +251,9 @@ export const markAllRead = mutation({
 export const listNotifications = query({
   args: {},
   handler: async (ctx) => {
-    const user = await requireAuth(ctx);
+    const user = await getAuthUser(ctx);
+    if (!user) return [];
+
     const notifications = await ctx.db
       .query("notifications")
       .withIndex("by_user", (q) => q.eq("userId", user._id))

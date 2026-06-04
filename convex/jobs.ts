@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { internal } from "./_generated/api";
-import { requireAuth, requireRole } from "./_helpers";
+import { getAuthUser, requireAuth, requireRole } from "./_helpers";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const JOB_POST_LIMIT_PER_DAY = 5;
@@ -237,8 +237,8 @@ export const listJobPostings = query({
     ),
   },
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
-    requireRole(user, ["ctd_staff", "admin"]);
+    const user = await getAuthUser(ctx);
+    if (!user || !["ctd_staff", "admin"].includes(user.role)) return [];
 
     let jobs;
     if (args.status) {
@@ -298,13 +298,15 @@ export const listJobPostings = query({
 export const getJobPosting = query({
   args: { jobId: v.id("jobPostings") },
   handler: async (ctx, args) => {
-    const user = await requireAuth(ctx);
+    const user = await getAuthUser(ctx);
+    if (!user) return null;
+
     const job = await ctx.db.get(args.jobId);
     if (!job) return null;
 
     // Alumni can view their own postings; CTD/admin can view all
-    if (job.alumniId !== user._id) {
-      requireRole(user, ["ctd_staff", "admin"]);
+    if (job.alumniId !== user._id && !["ctd_staff", "admin"].includes(user.role)) {
+      return null;
     }
 
     const profile = await ctx.db
@@ -329,7 +331,9 @@ export const getJobPosting = query({
 export const getMyJobPostings = query({
   args: {},
   handler: async (ctx) => {
-    const user = await requireAuth(ctx);
+    const user = await getAuthUser(ctx);
+    if (!user) return [];
+
     const jobs = await ctx.db
       .query("jobPostings")
       .withIndex("by_alumniId", (q) => q.eq("alumniId", user._id))

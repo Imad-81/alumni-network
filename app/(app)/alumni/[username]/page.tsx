@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useState } from "react";
-import { useQuery } from "convex/react";
+import { useQuery, useConvexAuth } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import { Badge, getVerificationBadgeVariant } from "@/components/shared/Badge";
 import { Drawer } from "@/components/layout/Drawer";
@@ -16,7 +16,8 @@ import Link from "next/link";
 export default function AlumniProfilePage() {
   const params = useParams();
   const username = params.username as string;
-  const profile = useQuery(api.profiles.getProfileByUsername, { username });
+  const { isAuthenticated } = useConvexAuth();
+  const profile = useQuery(api.profiles.getProfileByUsername, isAuthenticated ? { username } : "skip");
   const myProfile = useQuery(api.profiles.getMyProfile);
   const [editOpen, setEditOpen] = useState(false);
 
