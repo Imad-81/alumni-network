@@ -44,9 +44,13 @@ export function Sidebar() {
     <aside className="hidden lg:flex flex-col w-60 h-screen fixed left-0 top-0 bg-white border-r border-border z-40">
       {/* Logo */}
       <div className="h-16 px-5 flex items-center gap-2.5 border-b border-border">
-        <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center flex-shrink-0">
-          <GraduationCap className="w-5 h-5 text-white" />
-        </div>
+        <Image 
+          src="/Woxsen_University_Registered-2.jpg" 
+          alt="Woxsen Logo" 
+          width={32} 
+          height={32} 
+          className="w-8 h-8 rounded-md object-contain flex-shrink-0" 
+        />
         <div>
           <p className="font-semibold text-text-primary text-sm leading-tight">
             Alumni Connect

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { motion } from "framer-motion";
 import { GraduationCap, Briefcase, Calendar, ShieldCheck, ArrowRight, Users, Globe, Sparkles } from "lucide-react";
 import Link from "next/link";
@@ -65,9 +66,13 @@ export default function LandingPage() {
       <nav className="fixed top-0 left-0 right-0 z-50 bg-white/80 backdrop-blur-xl border-b border-border">
         <div className="max-w-7xl mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-              <GraduationCap className="w-5 h-5 text-white" />
-            </div>
+            <Image 
+              src="/Woxsen_University_Registered-2.jpg" 
+              alt="Woxsen Logo" 
+              width={32} 
+              height={32} 
+              className="w-8 h-8 rounded-md object-contain" 
+            />
             <span className="font-semibold text-text-primary text-lg">
               Woxsen Alumni
             </span>
@@ -302,9 +307,13 @@ export default function LandingPage() {
       <footer className="py-10 px-6 border-t border-border bg-white">
         <div className="max-w-7xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center">
-              <GraduationCap className="w-4 h-4 text-white" />
-            </div>
+            <Image 
+              src="/Woxsen_University_Registered-2.jpg" 
+              alt="Woxsen Logo" 
+              width={28} 
+              height={28} 
+              className="w-7 h-7 rounded-md object-contain" 
+            />
             <span className="font-semibold text-text-primary">
               Woxsen Alumni Connect
             </span>
