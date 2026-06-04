@@ -104,7 +104,7 @@ export const broadcastNotification = mutation({
     targetRole: v.optional(
       v.union(
         v.literal("alumni"),
-        v.literal("ctd_staff"),
+        v.literal("management_staff"),
         v.literal("admin")
       )
     ),
@@ -169,7 +169,7 @@ export const listEmailRecipients = query({
     targetRole: v.optional(
       v.union(
         v.literal("alumni"),
-        v.literal("ctd_staff"),
+        v.literal("management_staff"),
         v.literal("admin")
       )
     ),

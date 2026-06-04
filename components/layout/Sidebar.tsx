@@ -138,7 +138,7 @@ export function Sidebar() {
               {profile?.displayName ?? clerkUser?.firstName ?? "User"}
             </p>
             <p className="text-[10px] text-text-muted capitalize">
-              {userRole === "ctd_staff" ? "CTD Staff" : userRole}
+              {userRole === "management_staff" ? "Management Staff" : userRole}
             </p>
           </div>
           <Settings className="w-4 h-4 text-text-muted" />

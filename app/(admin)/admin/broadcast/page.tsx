@@ -12,7 +12,7 @@ export default function AdminBroadcastPage() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [linkTo, setLinkTo] = useState("");
-  const [targetRole, setTargetRole] = useState<"alumni" | "ctd_staff" | "">("");
+  const [targetRole, setTargetRole] = useState<"alumni" | "management_staff" | "">("");
   const [school, setSchool] = useState("");
   const [graduationYear, setGraduationYear] = useState("");
   const [sendEmail, setSendEmail] = useState(false);
@@ -85,7 +85,7 @@ export default function AdminBroadcastPage() {
             {[
               { value: "", label: "All Users" },
               { value: "alumni", label: "Alumni Only" },
-              { value: "ctd_staff", label: "CTD Staff Only" },
+              { value: "management_staff", label: "Management Staff Only" },
             ].map((t) => (
               <button key={t.value} type="button" onClick={() => setTargetRole(t.value as typeof targetRole)} className={`px-4 py-2 rounded-xl text-sm font-medium transition-all ${targetRole === t.value ? "bg-primary text-white" : "bg-bg text-text-muted hover:bg-border"}`}>
                 {t.label}

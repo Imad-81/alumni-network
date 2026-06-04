@@ -2,22 +2,22 @@ import { v } from "convex/values";
 import { internalMutation, mutation, query } from "./_generated/server";
 import { requireAuth, requireRole } from "./_helpers";
 
-type UserRole = "alumni" | "ctd_staff" | "admin";
+type UserRole = "alumni" | "management_staff" | "admin";
 type VerificationStatus =
   | "unverified"
   | "email_verified"
   | "woxsen_verified"
-  | "ctd_verified";
+  | "management_verified";
 
 function getSyncedVerificationStatus(
   role: UserRole,
   incomingStatus: VerificationStatus,
   existingStatus?: VerificationStatus
 ): VerificationStatus {
-  if (role === "ctd_staff") return "ctd_verified";
+  if (role === "management_staff") return "management_verified";
   if (!existingStatus) return incomingStatus;
   if (existingStatus === "woxsen_verified") return existingStatus;
-  if (existingStatus === "ctd_verified") return incomingStatus;
+  if (existingStatus === "management_verified") return incomingStatus;
   if (
     existingStatus === "unverified" &&
     incomingStatus === "email_verified"
@@ -98,14 +98,14 @@ export const syncUserFromClerk = internalMutation({
     email: v.string(),
     role: v.union(
       v.literal("alumni"),
-      v.literal("ctd_staff"),
+      v.literal("management_staff"),
       v.literal("admin")
     ),
     verificationStatus: v.union(
       v.literal("unverified"),
       v.literal("email_verified"),
       v.literal("woxsen_verified"),
-      v.literal("ctd_verified")
+      v.literal("management_verified")
     ),
     onboardingComplete: v.boolean(),
   },
@@ -152,7 +152,7 @@ export const updateRole = mutation({
     userId: v.id("users"),
     role: v.union(
       v.literal("alumni"),
-      v.literal("ctd_staff"),
+      v.literal("management_staff"),
       v.literal("admin")
     ),
   },
@@ -165,23 +165,23 @@ export const updateRole = mutation({
       verificationStatus?: VerificationStatus;
     } = { role: args.role };
 
-    if (args.role === "ctd_staff") {
-      patch.verificationStatus = "ctd_verified";
+    if (args.role === "management_staff") {
+      patch.verificationStatus = "management_verified";
     } else {
       const targetUser = await ctx.db.get(args.userId);
-      if (targetUser?.verificationStatus === "ctd_verified") {
+      if (targetUser?.verificationStatus === "management_verified") {
         patch.verificationStatus = "email_verified";
       }
     }
 
     await ctx.db.patch(args.userId, patch);
 
-    if (args.role === "ctd_staff") {
+    if (args.role === "management_staff") {
       await ctx.db.insert("notifications", {
         userId: args.userId,
         type: "badge_granted",
-        title: "CTD access granted",
-        body: "Your account now has CTD staff access.",
+        title: "Management access granted",
+        body: "Your account now has Management staff access.",
         linkTo: "/dashboard",
         read: false,
         createdAt: Date.now(),
@@ -198,7 +198,7 @@ export const updateVerificationStatus = mutation({
       v.literal("unverified"),
       v.literal("email_verified"),
       v.literal("woxsen_verified"),
-      v.literal("ctd_verified")
+      v.literal("management_verified")
     ),
   },
   handler: async (ctx, args) => {
@@ -210,7 +210,7 @@ export const updateVerificationStatus = mutation({
 
     if (
       args.verificationStatus === "woxsen_verified" ||
-      args.verificationStatus === "ctd_verified"
+      args.verificationStatus === "management_verified"
     ) {
       await ctx.db.insert("notifications", {
         userId: args.userId,
@@ -218,11 +218,11 @@ export const updateVerificationStatus = mutation({
         title:
           args.verificationStatus === "woxsen_verified"
             ? "Woxsen Verified badge granted"
-            : "CTD Verified badge granted",
+            : "Management Verified badge granted",
         body:
           args.verificationStatus === "woxsen_verified"
             ? "Your profile has been verified against university records."
-            : "Your CTD staff status has been verified.",
+            : "Your Management staff status has been verified.",
         linkTo: "/dashboard",
         read: false,
         createdAt: Date.now(),
@@ -289,7 +289,7 @@ export const countByRole = query({
     role: v.optional(
       v.union(
         v.literal("alumni"),
-        v.literal("ctd_staff"),
+        v.literal("management_staff"),
         v.literal("admin")
       )
     ),

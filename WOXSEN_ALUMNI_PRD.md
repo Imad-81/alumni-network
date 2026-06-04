@@ -37,7 +37,7 @@ Woxsen Alumni Connect is the official, centralised digital platform for Woxsen U
 **Four core goals:**
 
 - **Community** — Every alumnus gets a verified, searchable profile and stays connected with batchmates and the university.
-- **Career** — Alumni share job openings and referral opportunities, surfaced exclusively to the Centre of Talent & Development (CTD) team.
+- **Career** — Alumni share job openings and referral opportunities, surfaced exclusively to the Centre of Talent & Development (Management) team.
 - **Events** — Real-time notifications and RSVP for university events, reunions, and alumni-organised gatherings.
 - **Trust** — Open registration with a tiered verification badge system (no approval gate).
 
@@ -104,13 +104,13 @@ Woxsen Alumni Connect is the official, centralised digital platform for Woxsen U
 | Role | Auth | Directory | Events | Jobs Board | Admin Panel |
 |---|---|---|---|---|---|
 | **Alumni** | Clerk | ✅ Full | ✅ Full + RSVP | ❌ Hidden | ❌ |
-| **CTD Staff** | Clerk | ✅ Full | ✅ Full + RSVP | ✅ Full access | ❌ |
+| **Management Staff** | Clerk | ✅ Full | ✅ Full + RSVP | ✅ Full access | ❌ |
 | **University Admin** | Clerk | ✅ Full | ✅ Create/manage | ✅ Full access | ✅ Full |
 | **Public / Guest** | None | ❌ | ✅ View listings only | ❌ | ❌ |
 
 ### Role Assignment
 
-- Role selected during registration: `alumni` or `ctd_staff`
+- Role selected during registration: `alumni` or `management_staff`
 - `admin` accounts provisioned directly — not via public signup
 - Role stored as `publicMetadata.role` in Clerk, mirrored to Convex via webhook
 - All Convex functions enforce role server-side — client checks are UI-only
@@ -124,7 +124,7 @@ Open registration, no approval gate. Trust is signalled through badges:
 | *(none)* | Default on signup | No indicator |
 | **Email Verified** | Clerk email verification complete | Small ✓ checkmark |
 | **Woxsen Verified** | Admin manually confirmed against university records | Gold shield · `#E74B5F` accent on card |
-| **CTD Verified** | CTD staff role granted by admin | Purple badge |
+| **Management Verified** | Management staff role granted by admin | Purple badge |
 
 ---
 
@@ -177,7 +177,7 @@ photo              optional   file      Max 5MB · jpg/png/webp
 bio                optional   textarea  Max 300 chars
 skills             optional   tags      Multi-select + custom tag input
 notifEvents        optional   toggle    Notify me about university events
-notifJobs          optional   toggle    Notify me about job opportunities (CTD only)
+notifJobs          optional   toggle    Notify me about job opportunities (Management only)
 notifGeneral       optional   toggle    General platform updates
 ```
 
@@ -299,7 +299,7 @@ Filter panel:
 
 ### 4.4 Jobs & Referral Board
 
-> ⚠️ **Access restriction:** The Jobs Board (`/jobs`) is visible **only** to `ctd_staff` and `admin` roles.  
+> ⚠️ **Access restriction:** The Jobs Board (`/jobs`) is visible **only** to `management_staff` and `admin` roles.  
 > Alumni can **submit** job postings, but cannot browse the board.
 
 #### 4.4.1 Job Posting Form (Alumni)
@@ -321,19 +321,19 @@ expiresAt          optional   date       Auto-expire posting
 ```
 
 On submit:
-- Posting goes live on CTD board immediately
+- Posting goes live on Management board immediately
 - Alumni gets confirmation toast + email
 - Alumnus can edit / close from their profile dashboard
 - Alumni with `referralAvailable: true` get a "Hiring" badge on their directory card
 
-#### 4.4.2 CTD Job Board (`/jobs`) — CTD Staff & Admin only
+#### 4.4.2 Management Job Board (`/jobs`) — Management Staff & Admin only
 
 **List view columns:** Date posted · Company · Role · Type · Alumni (posted by) · Referral available · Expiry · Status
 
 **Features:**
 - Filter: employment type · industry · referral available · status
 - Sort: date posted · expiry · company name
-- Featured toggle (CTD staff can pin a posting to the top)
+- Featured toggle (Management staff can pin a posting to the top)
 - Archive expired posts in bulk
 - Flag for follow-up
 
@@ -347,7 +347,7 @@ On submit:
 
 When `referralAvailable: true`:
 - Directory card shows "🟢 Hiring" badge
-- CTD staff contact the alumni directly via info on job detail page
+- Management staff contact the alumni directly via info on job detail page
 - Full in-platform student referral request flow deferred to Phase 2
 
 ---
@@ -427,7 +427,7 @@ RSVP state persisted in Convex `rsvps` table. User can change response at any ti
 |---|---|---|---|
 | New university event | `event_new` | All alumni | Admin publishes event |
 | Event reminder | `event_reminder` | Going RSVPs | Scheduled 24h before start |
-| New job posting | `job_new` | All CTD staff | Alumni submits job post |
+| New job posting | `job_new` | All Management staff | Alumni submits job post |
 | Badge granted | `badge_granted` | That alumnus | Admin grants Woxsen Verified |
 | RSVP milestone | `rsvp_milestone` | Event host | RSVPs hit 25 / 50 / 100 |
 
@@ -464,7 +464,7 @@ Share an Opportunity
   [Post a Job →]
 ```
 
-#### CTD Staff Dashboard
+#### Management Staff Dashboard
 
 ```
 ┌──────────────────┐ ┌──────────────────┐ ┌──────────────────┐
@@ -491,7 +491,7 @@ Recent Alumni Joins  [→ manage]
 | Alumni | `/admin/alumni` | Table of all alumni · search/filter · grant/revoke Woxsen Verified badge · export CSV |
 | Events | `/admin/events` | Create · edit · publish · unpublish · view RSVP breakdown |
 | Broadcast | `/admin/broadcast` | Send email + in-app notification to all alumni or filtered subset (by school, batch year, etc.) |
-| CTD Staff | `/admin/staff` | Assign / revoke `ctd_staff` role |
+| Management Staff | `/admin/staff` | Assign / revoke `management_staff` role |
 | Analytics | `/admin/analytics` | Registration trend (monthly chart) · event RSVP rates · job board activity · top industries |
 
 ---
@@ -506,14 +506,14 @@ defineTable({
   email:              v.string(),
   role:               v.union(
                         v.literal("alumni"),
-                        v.literal("ctd_staff"),
+                        v.literal("management_staff"),
                         v.literal("admin")
                       ),
   verificationStatus: v.union(
                         v.literal("unverified"),
                         v.literal("email_verified"),
                         v.literal("woxsen_verified"),
-                        v.literal("ctd_verified")
+                        v.literal("management_verified")
                       ),
   onboardingComplete: v.boolean(),
   createdAt:          v.number(),        // Unix timestamp ms
@@ -699,8 +699,8 @@ defineTable({
 
 | Route | Required Role | Description |
 |---|---|---|
-| `/jobs` | ctd_staff, admin | Job & referral board |
-| `/jobs/[id]` | ctd_staff, admin | Job posting detail |
+| `/jobs` | management_staff, admin | Job & referral board |
+| `/jobs/[id]` | management_staff, admin | Job posting detail |
 | `/events/new` | admin | Create university event |
 | `/community/events/new` | alumni (verified) | Create community event |
 | `/admin` | admin | Admin dashboard |
@@ -708,7 +708,7 @@ defineTable({
 | `/admin/events` | admin | Event management |
 | `/admin/broadcast` | admin | Send bulk notifications |
 | `/admin/analytics` | admin | Engagement analytics |
-| `/admin/staff` | admin | CTD staff role management |
+| `/admin/staff` | admin | Management staff role management |
 
 ### Middleware (Next.js)
 
@@ -717,7 +717,7 @@ defineTable({
 import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 
 const isAdminRoute  = createRouteMatcher(["/admin(.*)"]);
-const isCTDRoute    = createRouteMatcher(["/jobs(.*)"]);
+const isManagementRoute    = createRouteMatcher(["/jobs(.*)"]);
 const isAuthRoute   = createRouteMatcher([
   "/dashboard(.*)", "/directory(.*)", "/alumni(.*)", 
   "/events(.*)", "/notifications(.*)", "/profile(.*)", "/onboarding(.*)"
@@ -728,7 +728,7 @@ export default clerkMiddleware(async (auth, req) => {
   const role = sessionClaims?.publicMetadata?.role as string;
 
   if (isAdminRoute(req) && role !== "admin")   return redirect("/dashboard");
-  if (isCTDRoute(req)   && !["ctd_staff","admin"].includes(role)) return redirect("/dashboard");
+  if (isManagementRoute(req)   && !["management_staff","admin"].includes(role)) return redirect("/dashboard");
   if (isAuthRoute(req)  && !userId) return redirect("/sign-in");
 });
 ```
@@ -749,7 +749,7 @@ export default clerkMiddleware(async (auth, req) => {
 │  ⊞ Dashboard     │ ← active: 3px left border #E74B5F, bg #FCE8EB, text #E74B5F
 │  👥 Directory    │
 │  🗓 Events       │
-│  💼 Jobs         │ ← ctd_staff + admin only
+│  💼 Jobs         │ ← management_staff + admin only
 │  🔔 Notifs  [3]  │ ← unread badge
 ├──────────────────┤  (bottom)
 │  [avatar] Name   │
@@ -850,9 +850,9 @@ export default clerkMiddleware(async (auth, req) => {
   🛡 Woxsen Verified
 </span>
 
-// CTD badge
+// Management badge
 <span className="bg-purple-50 text-purple-700 border-purple-200 ...">
-  CTD Staff
+  Management Staff
 </span>
 
 // Employment type pill
@@ -934,7 +934,7 @@ convex/
     queries.ts        ← getProfile, listProfiles, searchProfiles
   jobs/
     mutations.ts      ← createJobPosting, updateJobPosting, closeJobPosting
-    queries.ts        ← listJobPostings, getJobPosting (ctd_staff only)
+    queries.ts        ← listJobPostings, getJobPosting (management_staff only)
   events/
     mutations.ts      ← createEvent, updateEvent, rsvpToEvent
     queries.ts        ← listEvents, getEvent, getEventRsvps
@@ -976,7 +976,7 @@ export async function POST(req: Request) {
 export const listJobPostings = query({
   handler: async (ctx) => {
     const user = await requireAuth(ctx);           // throws if not logged in
-    requireRole(user, ["ctd_staff", "admin"]);     // throws if wrong role
+    requireRole(user, ["management_staff", "admin"]);     // throws if wrong role
     return await ctx.db.query("jobPostings")
       .withIndex("by_status", q => q.eq("status", "active"))
       .order("desc")
@@ -1042,7 +1042,7 @@ app/
       [id]/page.tsx
       new/page.tsx            ← admin only
     jobs/
-      page.tsx                ← ctd_staff + admin only
+      page.tsx                ← management_staff + admin only
       [id]/page.tsx
       post/page.tsx
     notifications/page.tsx
@@ -1135,7 +1135,7 @@ lib/
 - `rollNumber` and private contact info **never** exposed in client-accessible queries
 - File uploads: validate MIME type + max 5MB (photos), 10MB (banners)
 - Rate limiting on job posting creation and event creation mutations
-- Jobs board data: Convex function `requireRole(["ctd_staff","admin"])` before any query
+- Jobs board data: Convex function `requireRole(["management_staff","admin"])` before any query
 
 ---
 
@@ -1145,9 +1145,9 @@ lib/
 |---|---|---|
 | **Phase 1 — Foundation** | Weeks 1–3 | Clerk auth · Convex schema · onboarding wizard · profile pages · alumni directory |
 | **Phase 2 — Core Features** | Weeks 4–6 | Events + RSVP · in-app notifications · email (Resend) · admin panel · verification badges |
-| **Phase 3 — Jobs Board** | Weeks 7–8 | Job posting form (alumni) · CTD board · referral badge on directory cards |
+| **Phase 3 — Jobs Board** | Weeks 7–8 | Job posting form (alumni) · Management board · referral badge on directory cards |
 | **Phase 4 — Polish** | Weeks 9–10 | Framer Motion animations · mobile optimisation · admin analytics · perf audit · a11y review |
-| **Phase 5 — Launch** | Week 11 | Staging deploy · UAT with CTD + pilot alumni · production launch |
+| **Phase 5 — Launch** | Week 11 | Staging deploy · UAT with Management + pilot alumni · production launch |
 
 ---
 
@@ -1157,7 +1157,7 @@ lib/
 
 | Question | Notes |
 |---|---|
-| **Student portal** | Should students eventually have a login to view CTD-curated jobs? If yes, add `student` role in Phase 2 with filtered job view. |
+| **Student portal** | Should students eventually have a login to view Management-curated jobs? If yes, add `student` role in Phase 2 with filtered job view. |
 | **Batch groups** | Automated batch-year WhatsApp or in-platform group creation? |
 | **Mentor–mentee** | Alumni opt-in as mentors for current students — matching system? |
 | **Roll number verification** | Manual admin check, or automated API match against university records? |

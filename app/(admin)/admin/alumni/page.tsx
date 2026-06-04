@@ -122,7 +122,7 @@ export default function AdminAlumniPage() {
                     </td>
                     <td className="px-4 py-3 text-text-muted">{user.email}</td>
                     <td className="px-4 py-3">
-                      <Badge variant={`role_${user.role}` as "role_alumni" | "role_ctd" | "role_admin"} />
+                      <Badge variant={`role_${user.role}` as "role_alumni" | "role_management" | "role_admin"} />
                     </td>
                     <td className="px-4 py-3">
                       {user.verificationStatus === "woxsen_verified" ? (

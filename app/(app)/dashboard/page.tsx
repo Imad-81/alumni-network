@@ -47,7 +47,7 @@ export default function DashboardPage() {
   const upcomingEventList = useQuery(api.events.listEvents, {});
   const newUsersThisWeek = useQuery(api.users.countNewUsers, { days: 7 });
 
-  // CTD-specific
+  // Management-specific
   const activeJobs = useQuery(api.jobs.countActiveJobs);
   const referralJobs = useQuery(api.jobs.countReferralJobs);
   const myJobs = useQuery(
@@ -56,14 +56,14 @@ export default function DashboardPage() {
   );
   const recentJobs = useQuery(
     api.jobs.listJobPostings,
-    currentUser?.role === "ctd_staff" || currentUser?.role === "admin"
+    currentUser?.role === "management_staff" || currentUser?.role === "admin"
       ? { status: "active" }
       : "skip"
   );
   const recentProfiles = useQuery(api.profiles.listProfiles, { limit: 4 });
   const closeJob = useMutation(api.jobs.closeJobPosting);
 
-  const isCTD = currentUser?.role === "ctd_staff" || currentUser?.role === "admin";
+  const isManagement = currentUser?.role === "management_staff" || currentUser?.role === "admin";
   const greeting = getGreeting();
   const firstName = profile?.displayName?.split(" ")[0] ?? clerkUser?.firstName ?? "there";
   const profileCompletion = profile ? calculateProfileCompletion(profile) : 0;
@@ -118,7 +118,7 @@ export default function DashboardPage() {
           value={upcomingEvents ?? "—"}
           icon={<Calendar className="w-5 h-5" />}
         />
-        {isCTD ? (
+        {isManagement ? (
           <StatCard
             label="Active Job Posts"
             value={activeJobs ?? "—"}
@@ -133,8 +133,8 @@ export default function DashboardPage() {
         )}
       </motion.div>
 
-      {/* CTD-specific extra stats */}
-      {isCTD && (
+      {/* Management-specific extra stats */}
+      {isManagement && (
         <motion.div
           variants={fadeIn}
           custom={2}
@@ -153,8 +153,8 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
-      {/* Quick Actions (CTD) */}
-      {isCTD && (
+      {/* Quick Actions (Management) */}
+      {isManagement && (
         <motion.div variants={fadeIn} custom={3}>
           <h2 className="text-h3 text-text-primary mb-4">Quick Actions</h2>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -238,7 +238,7 @@ export default function DashboardPage() {
         </motion.div>
       )}
 
-      {isCTD && recentJobs && recentJobs.length > 0 && (
+      {isManagement && recentJobs && recentJobs.length > 0 && (
         <motion.div variants={fadeIn} custom={4}>
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-h3 text-text-primary">Recent Job Postings</h2>

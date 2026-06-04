@@ -51,7 +51,7 @@ http.route({
       return new Response("Invalid signature", { status: 400 });
     }
 
-    // Public sign-up defaults to alumni. CTD/admin roles are assigned later
+    // Public sign-up defaults to alumni. Management/admin roles are assigned later
     // by trusted Clerk metadata or admin tools, not by the signup page.
     if (event.type === "user.created" || event.type === "user.updated") {
       const { id, email_addresses, public_metadata } = event.data;
@@ -62,7 +62,7 @@ http.route({
       }
 
       const role =
-        (public_metadata.role as "alumni" | "ctd_staff" | "admin") || "alumni";
+        (public_metadata.role as "alumni" | "management_staff" | "admin") || "alumni";
       const verificationStatus = email_addresses.some(
         (emailAddress) =>
           emailAddress.verification?.status === "verified"

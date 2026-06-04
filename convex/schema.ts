@@ -8,14 +8,14 @@ export default defineSchema({
     email: v.string(),
     role: v.union(
       v.literal("alumni"),
-      v.literal("ctd_staff"),
+      v.literal("management_staff"),
       v.literal("admin")
     ),
     verificationStatus: v.union(
       v.literal("unverified"),
       v.literal("email_verified"),
       v.literal("woxsen_verified"),
-      v.literal("ctd_verified")
+      v.literal("management_verified")
     ),
     onboardingComplete: v.boolean(),
     createdAt: v.number(),

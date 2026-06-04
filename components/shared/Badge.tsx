@@ -6,10 +6,10 @@ import { ShieldCheck, CheckCircle, BadgeCheck } from "lucide-react";
 type BadgeVariant =
   | "woxsen_verified"
   | "email_verified"
-  | "ctd_verified"
+  | "management_verified"
   | "hiring"
   | "role_alumni"
-  | "role_ctd"
+  | "role_management"
   | "role_admin"
   | "employment_type";
 
@@ -34,10 +34,10 @@ const badgeConfig: Record<
     icon: <CheckCircle className="w-3.5 h-3.5" />,
     defaultLabel: "Verified",
   },
-  ctd_verified: {
+  management_verified: {
     className: "bg-purple-50 text-purple-700 border border-purple-200",
     icon: <BadgeCheck className="w-3.5 h-3.5" />,
-    defaultLabel: "CTD Staff",
+    defaultLabel: "Management Staff",
   },
   hiring: {
     className: "bg-emerald-50 text-emerald-700 border border-emerald-200",
@@ -49,10 +49,10 @@ const badgeConfig: Record<
     icon: null,
     defaultLabel: "Alumni",
   },
-  role_ctd: {
+  role_management: {
     className: "bg-purple-50 text-purple-700",
     icon: null,
-    defaultLabel: "CTD Staff",
+    defaultLabel: "Management Staff",
   },
   role_admin: {
     className: "bg-amber-50 text-amber-700",
@@ -94,8 +94,8 @@ export function getVerificationBadgeVariant(
       return "woxsen_verified";
     case "email_verified":
       return "email_verified";
-    case "ctd_verified":
-      return "ctd_verified";
+    case "management_verified":
+      return "management_verified";
     default:
       return null;
   }

@@ -19,8 +19,8 @@ export default function AdminStaffPage() {
   const profileMap = new Map<string, ListedProfile>(
     (profiles ?? []).map((profile: ListedProfile) => [profile.userId, profile])
   );
-  const ctdStaff: Doc<"users">[] =
-    users?.filter((user: Doc<"users">) => user.role === "ctd_staff") ?? [];
+  const managementStaff: Doc<"users">[] =
+    users?.filter((user: Doc<"users">) => user.role === "management_staff") ?? [];
   const nonStaff: Doc<"users">[] =
     users?.filter((user: Doc<"users">) => user.role === "alumni") ?? [];
 
@@ -28,12 +28,12 @@ export default function AdminStaffPage() {
     <div className="space-y-8">
       <div className="flex items-center gap-3">
         <UserCog className="w-6 h-6 text-primary" />
-        <h1 className="text-h1 text-text-primary">CTD Staff Management</h1>
+        <h1 className="text-h1 text-text-primary">Management Staff Management</h1>
       </div>
 
-      {/* Current CTD Staff */}
+      {/* Current Management Staff */}
       <div>
-        <h2 className="text-h3 text-text-primary mb-4">Current CTD Staff ({ctdStaff.length})</h2>
+        <h2 className="text-h3 text-text-primary mb-4">Current Management Staff ({managementStaff.length})</h2>
         <div className="bg-white rounded-xl border border-border overflow-hidden">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border bg-bg">
@@ -43,20 +43,20 @@ export default function AdminStaffPage() {
               <th className="text-left px-4 py-3 font-semibold text-text-primary">Actions</th>
             </tr></thead>
             <tbody>
-              {ctdStaff.map((user) => (
+              {managementStaff.map((user) => (
                 <tr key={user._id} className="border-b border-border">
                   <td className="px-4 py-3 font-medium">{profileMap.get(user._id)?.displayName ?? "—"}</td>
                   <td className="px-4 py-3 text-text-muted">{user.email}</td>
                   <td className="px-4 py-3 text-text-muted text-xs">{formatDate(user.createdAt)}</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => updateRole({ userId: user._id, role: "alumni" })} className="text-destructive hover:text-destructive/80 transition-colors" title="Revoke CTD role">
+                    <button onClick={() => updateRole({ userId: user._id, role: "alumni" })} className="text-destructive hover:text-destructive/80 transition-colors" title="Revoke Management role">
                       <UserMinus className="w-4 h-4" />
                     </button>
                   </td>
                 </tr>
               ))}
-              {ctdStaff.length === 0 && (
-                <tr><td colSpan={4} className="px-4 py-8 text-center text-text-muted">No CTD staff assigned</td></tr>
+              {managementStaff.length === 0 && (
+                <tr><td colSpan={4} className="px-4 py-8 text-center text-text-muted">No Management staff assigned</td></tr>
               )}
             </tbody>
           </table>
@@ -65,7 +65,7 @@ export default function AdminStaffPage() {
 
       {/* Assign New */}
       <div>
-        <h2 className="text-h3 text-text-primary mb-4">Assign CTD Role</h2>
+        <h2 className="text-h3 text-text-primary mb-4">Assign Management Role</h2>
         <div className="bg-white rounded-xl border border-border overflow-hidden">
           <table className="w-full text-sm">
             <thead><tr className="border-b border-border bg-bg">
@@ -79,7 +79,7 @@ export default function AdminStaffPage() {
                   <td className="px-4 py-3 font-medium">{profileMap.get(user._id)?.displayName ?? "—"}</td>
                   <td className="px-4 py-3 text-text-muted">{user.email}</td>
                   <td className="px-4 py-3">
-                    <button onClick={() => updateRole({ userId: user._id, role: "ctd_staff" })} className="text-primary hover:text-primary-hover transition-colors" title="Assign CTD role">
+                    <button onClick={() => updateRole({ userId: user._id, role: "management_staff" })} className="text-primary hover:text-primary-hover transition-colors" title="Assign Management role">
                       <UserPlus className="w-4 h-4" />
                     </button>
                   </td>

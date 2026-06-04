@@ -45,7 +45,7 @@ export async function getAuthUser(
  */
 export function requireRole(
   user: Doc<"users">,
-  allowedRoles: Array<"alumni" | "ctd_staff" | "admin">
+  allowedRoles: Array<"alumni" | "management_staff" | "admin">
 ): void {
   if (!allowedRoles.includes(user.role)) {
     throw new Error(

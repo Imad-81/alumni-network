@@ -52,21 +52,21 @@ export const createJobPosting = mutation({
       createdAt: now,
     });
 
-    const ctdStaff = await ctx.db
+    const managementStaff = await ctx.db
       .query("users")
-      .withIndex("by_role", (q) => q.eq("role", "ctd_staff"))
+      .withIndex("by_role", (q) => q.eq("role", "management_staff"))
       .collect();
     const admins = await ctx.db
       .query("users")
       .withIndex("by_role", (q) => q.eq("role", "admin"))
       .collect();
 
-    for (const recipient of [...ctdStaff, ...admins]) {
+    for (const recipient of [...managementStaff, ...admins]) {
       await ctx.db.insert("notifications", {
         userId: recipient._id,
         type: "job_new",
         title: "New alumni job posting",
-        body: `${args.roleTitle} at ${args.companyName} was submitted for CTD review.`,
+        body: `${args.roleTitle} at ${args.companyName} was submitted for Management review.`,
         linkTo: `/jobs/${jobId}`,
         read: false,
         createdAt: now,
@@ -77,7 +77,7 @@ export const createJobPosting = mutation({
       userId: user._id,
       type: "job_new",
       title: "Job posting shared",
-      body: `${args.roleTitle} at ${args.companyName} is now visible to the CTD team.`,
+      body: `${args.roleTitle} at ${args.companyName} is now visible to the Management team.`,
       linkTo: "/dashboard",
       read: false,
       createdAt: now,
@@ -124,8 +124,8 @@ export const updateJobPosting = mutation({
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
 
-    // Poster can edit their own posting; CTD/admin can manage board records.
-    if (job.alumniId !== user._id && !["ctd_staff", "admin"].includes(user.role)) {
+    // Poster can edit their own posting; Management/admin can manage board records.
+    if (job.alumniId !== user._id && !["management_staff", "admin"].includes(user.role)) {
       throw new Error("Not authorized to edit this posting");
     }
 
@@ -143,7 +143,7 @@ export const closeJobPosting = mutation({
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
 
-    if (job.alumniId !== user._id && !["ctd_staff", "admin"].includes(user.role)) {
+    if (job.alumniId !== user._id && !["management_staff", "admin"].includes(user.role)) {
       throw new Error("Not authorized to close this posting");
     }
 
@@ -151,12 +151,12 @@ export const closeJobPosting = mutation({
   },
 });
 
-// ── Toggle Featured (CTD/admin) ──
+// ── Toggle Featured (Management/admin) ──
 export const toggleFeatured = mutation({
   args: { jobId: v.id("jobPostings") },
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx);
-    requireRole(user, ["ctd_staff", "admin"]);
+    requireRole(user, ["management_staff", "admin"]);
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
     await ctx.db.patch(args.jobId, {
@@ -166,12 +166,12 @@ export const toggleFeatured = mutation({
   },
 });
 
-// ── Toggle Follow-up Flag (CTD/admin) ──
+// ── Toggle Follow-up Flag (Management/admin) ──
 export const toggleFollowUp = mutation({
   args: { jobId: v.id("jobPostings") },
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx);
-    requireRole(user, ["ctd_staff", "admin"]);
+    requireRole(user, ["management_staff", "admin"]);
     const job = await ctx.db.get(args.jobId);
     if (!job) throw new Error("Job posting not found");
     await ctx.db.patch(args.jobId, {
@@ -186,7 +186,7 @@ export const archiveExpiredPosts = mutation({
   args: {},
   handler: async (ctx) => {
     const user = await requireAuth(ctx);
-    requireRole(user, ["ctd_staff", "admin"]);
+    requireRole(user, ["management_staff", "admin"]);
     const now = Date.now();
     const activeJobs = await ctx.db
       .query("jobPostings")
@@ -208,7 +208,7 @@ export const archiveExpiredPosts = mutation({
   },
 });
 
-// ── List Job Postings (CTD/admin only) ──
+// ── List Job Postings (Management/admin only) ──
 export const listJobPostings = query({
   args: {
     status: v.optional(
@@ -238,7 +238,7 @@ export const listJobPostings = query({
   },
   handler: async (ctx, args) => {
     const user = await getAuthUser(ctx);
-    if (!user || !["ctd_staff", "admin"].includes(user.role)) return [];
+    if (!user || !["management_staff", "admin"].includes(user.role)) return [];
 
     let jobs;
     if (args.status) {
@@ -304,8 +304,8 @@ export const getJobPosting = query({
     const job = await ctx.db.get(args.jobId);
     if (!job) return null;
 
-    // Alumni can view their own postings; CTD/admin can view all
-    if (job.alumniId !== user._id && !["ctd_staff", "admin"].includes(user.role)) {
+    // Alumni can view their own postings; Management/admin can view all
+    if (job.alumniId !== user._id && !["management_staff", "admin"].includes(user.role)) {
       return null;
     }
 

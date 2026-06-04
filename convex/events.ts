@@ -487,7 +487,7 @@ export const getEventRsvps = query({
   args: { eventId: v.id("events") },
   handler: async (ctx, args) => {
     const user = await requireAuth(ctx);
-    requireRole(user, ["admin", "ctd_staff"]);
+    requireRole(user, ["admin", "management_staff"]);
 
     const rsvps = await ctx.db
       .query("rsvps")

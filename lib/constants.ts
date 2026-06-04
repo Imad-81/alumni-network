@@ -102,7 +102,7 @@ export const EVENT_TYPES = [
 // ── User Roles ──
 export const USER_ROLES = [
   { value: "alumni", label: "Alumni" },
-  { value: "ctd_staff", label: "CTD Staff" },
+  { value: "management_staff", label: "Management Staff" },
   { value: "admin", label: "Admin" },
 ] as const;
 
@@ -111,7 +111,7 @@ export const VERIFICATION_STATUSES = [
   { value: "unverified", label: "Unverified" },
   { value: "email_verified", label: "Email Verified" },
   { value: "woxsen_verified", label: "Woxsen Verified" },
-  { value: "ctd_verified", label: "CTD Verified" },
+  { value: "management_verified", label: "Management Verified" },
 ] as const;
 
 // ── Notification Types ──
@@ -129,11 +129,11 @@ export const GRADUATION_YEAR_MAX = new Date().getFullYear() + 4;
 
 // ── Nav Items ──
 export const NAV_ITEMS = [
-  { label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", roles: ["alumni", "ctd_staff", "admin"] },
-  { label: "Directory", href: "/directory", icon: "Users", roles: ["alumni", "ctd_staff", "admin"] },
-  { label: "Events", href: "/events", icon: "Calendar", roles: ["alumni", "ctd_staff", "admin"] },
-  { label: "Jobs Board", href: "/jobs", icon: "Briefcase", roles: ["ctd_staff", "admin"] },
-  { label: "Notifications", href: "/notifications", icon: "Bell", roles: ["alumni", "ctd_staff", "admin"] },
+  { label: "Dashboard", href: "/dashboard", icon: "LayoutDashboard", roles: ["alumni", "management_staff", "admin"] },
+  { label: "Directory", href: "/directory", icon: "Users", roles: ["alumni", "management_staff", "admin"] },
+  { label: "Events", href: "/events", icon: "Calendar", roles: ["alumni", "management_staff", "admin"] },
+  { label: "Jobs Board", href: "/jobs", icon: "Briefcase", roles: ["management_staff", "admin"] },
+  { label: "Notifications", href: "/notifications", icon: "Bell", roles: ["alumni", "management_staff", "admin"] },
 ] as const;
 
 export const ADMIN_NAV_ITEMS = [
@@ -142,5 +142,5 @@ export const ADMIN_NAV_ITEMS = [
   { label: "Events", href: "/admin/events", icon: "Calendar" },
   { label: "Broadcast", href: "/admin/broadcast", icon: "Megaphone" },
   { label: "Analytics", href: "/admin/analytics", icon: "TrendingUp" },
-  { label: "CTD Staff", href: "/admin/staff", icon: "UserCog" },
+  { label: "Management Staff", href: "/admin/staff", icon: "UserCog" },
 ] as const;

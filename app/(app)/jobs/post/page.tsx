@@ -78,7 +78,7 @@ function PostJobForm({ profile }: { profile: Doc<"profiles"> | null }) {
         <CheckCircle className="w-12 h-12 text-success mx-auto mb-4" />
         <h1 className="text-h2 text-text-primary">Opportunity shared</h1>
         <p className="text-sm text-text-muted mt-2">
-          CTD staff have been notified and can follow up from the job board.
+          Management staff have been notified and can follow up from the job board.
         </p>
       </div>
     );
@@ -101,7 +101,7 @@ function PostJobForm({ profile }: { profile: Doc<"profiles"> | null }) {
           <div>
             <h1 className="text-h2 text-text-primary">Share an Opportunity</h1>
             <p className="text-sm text-text-muted">
-              Post a job for the CTD team to share with students
+              Post a job for the Management team to share with students
             </p>
           </div>
         </div>

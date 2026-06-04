@@ -2,7 +2,7 @@ import { clerkMiddleware, createRouteMatcher } from "@clerk/nextjs/server";
 import { NextResponse } from "next/server";
 
 const isAdminRoute = createRouteMatcher(["/admin(.*)"]);
-const isCTDBoardRoute = createRouteMatcher(["/jobs", "/jobs/(.*)"]);
+const isManagementBoardRoute = createRouteMatcher(["/jobs", "/jobs/(.*)"]);
 const isJobPostRoute = createRouteMatcher(["/jobs/post"]);
 const isAdminEventRoute = createRouteMatcher(["/events/new"]);
 const isCommunityEventRoute = createRouteMatcher(["/community/events/new"]);
@@ -56,8 +56,8 @@ export const proxy = clerkMiddleware(async (auth, req) => {
     return NextResponse.redirect(new URL("/events", req.url));
   }
 
-  if (isCTDBoardRoute(req) && !isJobPostRoute(req)) {
-    if (!["ctd_staff", "admin"].includes(role ?? "")) {
+  if (isManagementBoardRoute(req) && !isJobPostRoute(req)) {
+    if (!["management_staff", "admin"].includes(role ?? "")) {
       return NextResponse.redirect(new URL("/dashboard", req.url));
     }
   }

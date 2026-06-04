@@ -7,7 +7,7 @@ type SendBroadcastEmailArgs = {
   title: string;
   body: string;
   linkTo?: string;
-  targetRole?: "alumni" | "ctd_staff" | "admin";
+  targetRole?: "alumni" | "management_staff" | "admin";
   school?: string;
   graduationYear?: number;
 };
@@ -112,7 +112,7 @@ export const sendBroadcastEmail: RegisteredAction<
     targetRole: v.optional(
       v.union(
         v.literal("alumni"),
-        v.literal("ctd_staff"),
+        v.literal("management_staff"),
         v.literal("admin")
       )
     ),
@@ -176,10 +176,10 @@ export const sendJobPostingConfirmation = internalAction({
       apiKey,
       from,
       to: args.to,
-      subject: "Your job posting was shared with CTD",
+      subject: "Your job posting was shared with Management",
       html: buildEmailHtml({
         title: "Job posting shared",
-        body: `${args.roleTitle} at ${args.companyName} is now visible to the CTD team.`,
+        body: `${args.roleTitle} at ${args.companyName} is now visible to the Management team.`,
         ctaLabel: "Open Dashboard",
         link: `${appUrl}/dashboard`,
         preferencesLink: `${appUrl}/profile/edit`,
